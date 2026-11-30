@@ -101,6 +101,24 @@ function fmtDay(ms) {
 // ─── Card de tarefa ──────────────────────────────────────────────────────────
 let lastDragEndAt = 0; // evita que soltar o cartão conte como clique (abrir edição)
 
+// Em telas grandes o app usa zoom na página (globals.css). A biblioteca de arrastar mede o mouse
+// sem zoom, mas o cartão flutuante é desenhado com zoom — ele andava mais que o mouse.
+// Este ajuste recoloca o cartão exatamente sob o ponteiro.
+function pageZoom() {
+  if (typeof window === "undefined") return 1;
+  const z = parseFloat(getComputedStyle(document.documentElement).zoom);
+  return z > 0 ? z : 1;
+}
+function compensateZoom({ transform, activeNodeRect }) {
+  const z = pageZoom();
+  if (z === 1 || !activeNodeRect) return transform;
+  return {
+    ...transform,
+    x: (activeNodeRect.left + transform.x) / z - activeNodeRect.left,
+    y: (activeNodeRect.top + transform.y) / z - activeNodeRect.top,
+  };
+}
+
 function SortableTaskCard({ t, onComplete, onReschedule, onEdit, columnId, showSection }) {
   const [rescheduleOpen, setRescheduleOpen] = useState(false);
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
@@ -714,7 +732,7 @@ export default function ProjectsPage() {
               </SortableContext>
             ))}
           </div>
-          <DragOverlay dropAnimation={null}>
+          <DragOverlay dropAnimation={null} modifiers={[compensateZoom]}>
             {activeTask ? <DragGhostCard t={activeTask} /> : null}
           </DragOverlay>
         </DndContext>

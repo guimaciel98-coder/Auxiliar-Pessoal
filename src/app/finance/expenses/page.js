@@ -298,7 +298,7 @@ export default function ExpensesPage() {
   const [parcSaving,       setParcSaving]       = useState(false);
   const [parcApplying,     setParcApplying]     = useState(false);
   const [parcForm,         setParcForm]         = useState({
-    nome: "", valorTotal: "", auto: false,
+    nome: "", valorTotal: "", auto: true,
     dataInicio: new Date().toISOString().slice(0, 7),
     dataFim:    new Date().toISOString().slice(0, 7),
   });
@@ -400,7 +400,7 @@ export default function ExpensesPage() {
       if (!json.ok) throw new Error(json.error);
       showToast(`✓ ${parcForm.nome} adicionado`);
       setCreateModal(false);
-      setParcForm({ nome: "", valorTotal: "", auto: false, dataInicio: new Date().toISOString().slice(0, 7), dataFim: new Date().toISOString().slice(0, 7) });
+      setParcForm({ nome: "", valorTotal: "", auto: true, dataInicio: new Date().toISOString().slice(0, 7), dataFim: new Date().toISOString().slice(0, 7) });
       loadParcelas();
     } catch (e) { showToast(`⚠ ${e.message}`); }
     finally { setParcSaving(false); }

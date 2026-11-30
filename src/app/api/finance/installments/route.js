@@ -162,7 +162,7 @@ export async function GET() {
 // POST — cria nova parcela; copia fórmulas da linha anterior via copyPaste
 export async function POST(req) {
   try {
-    const { nome, dataFim, valorTotal, dataInicio, auto = false } = await req.json();
+    const { nome, dataFim, valorTotal, dataInicio, auto = true } = await req.json();
 
     if (!nome?.trim())  return Response.json({ error: "Nome é obrigatório" }, { status: 400 });
     if (!valorTotal || parseFloat(valorTotal) <= 0)
@@ -206,9 +206,8 @@ export async function POST(req) {
     const newRow    = parseInt(rowMatch[1]);
     const sourceRow = newRow - 1; // linha anterior (tem as fórmulas)
 
-    // Parcelas automáticas já entram marcadas como pagas no mês corrente,
-    // assim como o fechamento de mês faz para as demais parcelas automáticas.
-    if (auto) {
+    // Toda parcela nova já entra marcada como paga no mês corrente (cai automática no cartão).
+    {
       await sheets.spreadsheets.values.update({
         spreadsheetId,
         range:            `'${SHEET}'!J${newRow}`,
