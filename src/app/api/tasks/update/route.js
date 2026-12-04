@@ -1,4 +1,4 @@
-import { tdUpdate, tdGetTask, P_TO_TD, buildDuePayload } from "@/lib/todoist";
+import { tdUpdate, tdGetTask, tdMove, P_TO_TD, buildDuePayload } from "@/lib/todoist";
 import { PROJ } from "@/config/constants";
 
 export async function POST(req) {
@@ -57,11 +57,24 @@ export async function POST(req) {
       if (projCfg) updateBody.project_id = projCfg.id;
     }
 
-    if (subClient !== undefined)    updateBody.section_id  = subClient || null;
     if (description !== undefined)  updateBody.description = description?.trim() ?? "";
 
-    // Atualização principal
-    const updated = await tdUpdate(taskId, updateBody);
+    // Troca de projeto/seção não vai no "update" — o Todoist exige o comando "move"
+    const moveTo = updateBody.project_id ? { project_id: updateBody.project_id } : null;
+    delete updateBody.project_id;
+    if (moveTo) await tdMove(taskId, moveTo);
+    if (subClient !== undefined) {
+      if (subClient) {
+        await tdMove(taskId, { section_id: subClient });
+      } else if (!moveTo) {
+        // Sem seção = volta para a raiz do projeto atual da tarefa
+        const cur = await tdGetTask(taskId);
+        if (cur?.section_id) await tdMove(taskId, { project_id: cur.project_id });
+      }
+    }
+
+    // Atualização principal (só se sobrou algum campo para mudar)
+    const updated = Object.keys(updateBody).length ? await tdUpdate(taskId, updateBody) : await tdGetTask(taskId);
 
     // Se a task era recorrente e perdeu a recorrência, restaura com due_string
     if (dueDate && !recurrenceModified) {

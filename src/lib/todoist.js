@@ -74,6 +74,12 @@ export async function tdUpdate(id, body) {
   return tdFetch(`/tasks/${id}`, { method: "POST", body: JSON.stringify(body) });
 }
 
+// Mover tarefa de seção/projeto: o Todoist não aceita section_id/project_id no "update",
+// só neste comando próprio. Recebe exatamente um destino: { section_id } ou { project_id }.
+export async function tdMove(id, dest) {
+  return tdFetch(`/tasks/${id}/move`, { method: "POST", body: JSON.stringify(dest) });
+}
+
 export async function tdDelete(id) {
   return tdFetch(`/tasks/${id}`, { method: "DELETE" });
 }

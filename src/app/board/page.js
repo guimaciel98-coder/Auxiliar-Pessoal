@@ -497,19 +497,24 @@ export default function ProjectsPage() {
 
     } else {
       // ── Vista "Por Marca/Cliente": arrastar entre colunas = mudar seção ──
-      if (dst === "unassigned") return; // "Geral"/Pessoal não é uma seção do Todoist
+      // "Geral" não é uma seção do Todoist: soltar ali tira a tarefa de qualquer cliente
+      const newSection = dst === "unassigned" ? null : dst;
       setTasks(prev => prev.map(t =>
-        t.id === active.id ? { ...t, _section_id: dst } : t
+        t.id === active.id ? { ...t, _section_id: newSection } : t
       ));
 
       try {
         await fetch("/api/tasks/update", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ taskId: active.id, subClient: dst }),
-        });
+          body: JSON.stringify({ taskId: active.id, subClient: newSection ?? "" }),
+        }).then(async r => { if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.status); });
         setTimeout(load, 1000);
-      } catch { load(); }
+      } catch (err) {
+        console.error("[board] mover tarefa:", err);
+        showToast?.("Não foi possível mover a tarefa", "error");
+        load();
+      }
     }
   }
 
