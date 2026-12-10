@@ -101,6 +101,8 @@ export default function Navigation() {
   const isTaskSection    = TASK_PREFIXES.some(p => pathname.startsWith(p));
   const isFinanceSection = FINANCE_PREFIXES.some(p => pathname.startsWith(p));
   const isRoutineSection = ROUTINE_PREFIXES.some(p => pathname.startsWith(p));
+  // Aba Férias: o menu ganha o visual claro do "modo férias" (só nela)
+  const isVacation = pathname.startsWith("/routine/ferias");
 
   // Mobile: mostra sub-itens do contexto ativo, senão itens globais
   // Cor do módulo atual (para os sub-itens na barra do celular)
@@ -117,7 +119,7 @@ export default function Navigation() {
           : MOBILE_GLOBAL;
 
   return (
-    <nav className={styles.nav}>
+    <nav className={`${styles.nav} ${isVacation ? styles.vacation : ""}`}>
 
       {/* ── Brand (desktop only) ─────────────────────────────────────────── */}
       <Link href="/" className={styles.brand}>

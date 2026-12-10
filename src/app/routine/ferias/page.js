@@ -1,28 +1,27 @@
 "use client";
-// Rotina > Férias — plano dia a dia das férias, no visual do redesign (mesma base de Eventos).
+// Rotina > Férias — "modo férias": visual próprio, claro e calmo (céu, areia e mar),
+// diferente do resto do app de propósito, para ajudar a desconectar.
 // O plano fica salvo na planilha (aba App_Ferias) e sincroniza entre aparelhos.
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import Link from "next/link";
+import { Fraunces } from "next/font/google";
 import Navigation from "@/components/ui/Navigation";
-import ModuleHeader from "@/components/ui/ModuleHeader";
-import Ring from "@/components/ui/Ring";
-import ex from "../../finance/expenses/Expenses.module.css";
-import rt from "../RoutineDay.module.css";
-import ev from "../events/Events.module.css";
 import fe from "./Ferias.module.css";
+
+const serif = Fraunces({ subsets: ["latin"], weight: ["400", "500", "600"], style: ["normal", "italic"], display: "swap" });
 
 // ── Período ──────────────────────────────────────────────────────────────────
 const INICIO = "2026-12-24";
 const FIM    = "2027-01-18";
-const ACCENT = "#2dd4bf";
 
 const DAY_ABR = ["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"];
 const MES_ABR = ["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"];
 
 const PERIODOS = ["manhã", "tarde", "noite"];
 const PER = {
-  "manhã": { label: "Manhã", color: "#fbbf24" },
-  "tarde": { label: "Tarde", color: "#38bdf8" },
-  "noite": { label: "Noite", color: "#a78bfa" },
+  "manhã": { label: "Manhã", color: "#e9a03b" },
+  "tarde": { label: "Tarde", color: "#2a9d8f" },
+  "noite": { label: "Noite", color: "#7479c2" },
 };
 
 // Datas especiais dentro do período
@@ -33,11 +32,25 @@ const ESPECIAIS = {
   "2027-01-01": "Ano Novo",
 };
 
+// Frases leves (uma por dia, sempre a mesma no mesmo dia)
+const FRASES = [
+  "Nada aqui é urgente.",
+  "O trabalho espera. O mar não.",
+  "Devagar também é um ritmo.",
+  "Hoje vale mais estar do que fazer.",
+  "Desliga um pouco. Tá tudo bem.",
+  "Menos tela, mais céu.",
+];
+
 function isoToDate(iso) { const [y,m,d] = iso.split("-").map(Number); return new Date(y, m - 1, d); }
 function toISO(d) { return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; }
 function addDays(d, n) { const r = new Date(d); r.setDate(r.getDate() + n); return r; }
 function diffDays(a, b) { return Math.round((isoToDate(b) - isoToDate(a)) / 86400000); }
 function uid() { return Math.random().toString(36).slice(2, 9); }
+function fmtLongo(iso) {
+  const s = isoToDate(iso).toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
 
 const DIAS = (() => {
   const out = []; let d = isoToDate(INICIO); const fim = isoToDate(FIM);
@@ -50,29 +63,49 @@ function semanas() {
   const grupos = [];
   for (const iso of DIAS) {
     const d = isoToDate(iso);
-    const seg = addDays(d, -((d.getDay() + 6) % 7));
-    const chave = toISO(seg);
+    const chave = toISO(addDays(d, -((d.getDay() + 6) % 7)));
     let g = grupos.find(x => x.chave === chave);
     if (!g) { g = { chave, dias: [] }; grupos.push(g); }
     g.dias.push(iso);
   }
   return grupos.map((g, i) => {
     const a = isoToDate(g.dias[0]), b = isoToDate(g.dias[g.dias.length - 1]);
-    return { ...g, nome: `Semana ${i + 1}`, faixa: g.dias.length === 1 ? `${a.getDate()} ${MES_ABR[a.getMonth()]}` : `${a.getDate()} ${MES_ABR[a.getMonth()]} – ${b.getDate()} ${MES_ABR[b.getMonth()]}` };
+    const faixa = g.dias.length === 1
+      ? `${a.getDate()} ${MES_ABR[a.getMonth()]}`
+      : `${a.getDate()} ${MES_ABR[a.getMonth()]} – ${b.getDate()} ${MES_ABR[b.getMonth()]}`;
+    return { ...g, nome: `Semana ${i + 1}`, faixa };
   });
 }
 
 const VAZIO = { v: 2, days: {}, pend: [] };
 
+// Anel de andamento (próprio, para fundo claro)
+function Anel({ pct }) {
+  const size = 92, stroke = 8, r = (size - stroke) / 2, circ = 2 * Math.PI * r;
+  const [shown, setShown] = useState(0);
+  useEffect(() => { const id = requestAnimationFrame(() => setShown(pct)); return () => cancelAnimationFrame(id); }, [pct]);
+  return (
+    <div className={fe.anel}>
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
+        <circle cx={size/2} cy={size/2} r={r} fill="none" stroke="rgba(29,54,64,0.08)" strokeWidth={stroke} />
+        <circle cx={size/2} cy={size/2} r={r} fill="none" stroke="#2a9d8f" strokeWidth={stroke} strokeLinecap="round"
+          strokeDasharray={circ} strokeDashoffset={circ * (1 - shown / 100)} transform={`rotate(-90 ${size/2} ${size/2})`}
+          style={{ transition: "stroke-dashoffset 1s cubic-bezier(0.16,1,0.3,1)" }} />
+      </svg>
+      <span className={serif.className}>{pct}%</span>
+    </div>
+  );
+}
+
 export default function FeriasPage() {
   const hoje = toISO(new Date());
-  const [plano, setPlano]     = useState(VAZIO);
-  const [eventos, setEventos] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [erro, setErro]       = useState(null);
+  const [plano, setPlano]       = useState(VAZIO);
+  const [eventos, setEventos]   = useState([]);
+  const [loading, setLoading]   = useState(true);
+  const [erro, setErro]         = useState(null);
   const [salvando, setSalvando] = useState(false);
   const [falhaSalvar, setFalhaSalvar] = useState(false);
-  const [edit, setEdit]       = useState(null);   // { iso, title, note, items }
+  const [edit, setEdit]         = useState(null);   // { iso, title, note, items, novo, per }
   const [novaPend, setNovaPend] = useState("");
 
   const carregou  = useRef(false);
@@ -97,6 +130,12 @@ export default function FeriasPage() {
   }, []);
 
   useEffect(() => { carregar(); }, [carregar]);
+
+  // Fundo da página inteira no tom das férias (some ao sair da aba)
+  useEffect(() => {
+    document.body.classList.add(fe.bodyFerias);
+    return () => document.body.classList.remove(fe.bodyFerias);
+  }, []);
 
   // Volta para a aba → recarrega (sincroniza com o celular), a menos que haja algo esperando para salvar
   useEffect(() => {
@@ -143,7 +182,9 @@ export default function FeriasPage() {
   }
   function salvarDia() {
     const { iso, title, note, items } = edit;
-    const limpos = items.filter(i => i.t.trim());
+    // O que ficou digitado no campo "nova atividade" também entra
+    const todosItens = edit.novo.trim() ? [...items, { id: uid(), p: edit.per, t: edit.novo.trim(), done: false }] : items;
+    const limpos = todosItens.filter(i => i.t.trim());
     mudar(p => {
       const days = { ...p.days };
       if (!title.trim() && !note.trim() && limpos.length === 0) delete days[iso];
@@ -166,249 +207,249 @@ export default function FeriasPage() {
   const todos  = Object.values(plano.days).flatMap(d => d.items);
   const feitos = todos.filter(i => i.done).length;
   const pct    = todos.length ? Math.round((feitos / todos.length) * 100) : 0;
-  const planejados = DIAS.filter(iso => (plano.days[iso]?.items?.length ?? 0) > 0 || plano.days[iso]?.title).length;
+  const temPlano = iso => (plano.days[iso]?.items?.length ?? 0) > 0 || !!plano.days[iso]?.title;
+  const planejados  = DIAS.filter(temPlano).length;
   const pendAbertas = plano.pend.filter(x => !x.done).length;
 
   const antes   = hoje < INICIO;
   const durante = hoje >= INICIO && hoje <= FIM;
-  const contagem = antes
-    ? { valor: `${diffDays(hoje, INICIO)} dias`, rotulo: "Faltam", dica: "para começar" }
+  const frase   = FRASES[(isoToDate(hoje).getDate() + isoToDate(hoje).getMonth()) % FRASES.length];
+
+  const hero = antes
+    ? { num: diffDays(hoje, INICIO), unid: diffDays(hoje, INICIO) === 1 ? "dia" : "dias", texto: "para desacelerar" }
     : durante
-      ? { valor: `Dia ${diffDays(INICIO, hoje) + 1}`, rotulo: "Hoje é", dica: `de ${DIAS.length} · faltam ${diffDays(hoje, FIM)}` }
-      : { valor: "Acabou", rotulo: "Férias", dica: "até a próxima" };
+      ? { num: diffDays(INICIO, hoje) + 1, unid: `de ${DIAS.length}`, texto: `faltam ${diffDays(hoje, FIM)} dias de descanso` }
+      : { num: "✓", unid: "", texto: "férias vividas" };
 
   const destaqueIso = durante ? hoje : antes ? INICIO : null;
   const destaque    = destaqueIso ? dia(destaqueIso) : null;
   const evDoDia     = iso => eventos.filter(e => e.date === iso);
 
-  const fmtLongo = iso => { const s = isoToDate(iso).toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" }); return s.charAt(0).toUpperCase() + s.slice(1); };
-
   return (
-    <div className={ex.page} style={{ background: `radial-gradient(50% 35% at 85% 0%, ${ACCENT}1a, transparent 70%), #07080c` }}>
-      <ModuleHeader title="Férias" hideOnDesktop />
+    <div className={`${fe.page} ${serif.variable}`}>
+      {/* Mar ao fundo: ondas suaves, bem lentas */}
+      <div className={fe.sea} aria-hidden="true">
+        <svg className={fe.wave1} viewBox="0 0 1440 120" preserveAspectRatio="none"><path d="M0 60 C 240 20 480 100 720 60 S 1200 20 1440 60 L1440 120 L0 120 Z" /></svg>
+        <svg className={fe.wave2} viewBox="0 0 1440 120" preserveAspectRatio="none"><path d="M0 70 C 200 100 520 30 760 70 S 1240 100 1440 60 L1440 120 L0 120 Z" /></svg>
+      </div>
+      <div className={fe.sun} aria-hidden="true" />
+
       <Navigation />
 
       {/* Editar dia */}
       {edit && (
-        <div className={ex.overlay} onClick={() => setEdit(null)}>
-          <div className={ex.modal} onClick={e => e.stopPropagation()}>
-            <div className={ex.modalTop}>
-              <h3 className={ex.modalTitle}>{fmtLongo(edit.iso)}</h3>
-              <button type="button" className={ex.closeBtn} onClick={() => setEdit(null)} title="Fechar">✕</button>
-            </div>
-            <p className={ex.modalSub}>{ESPECIAIS[edit.iso] ? `${ESPECIAIS[edit.iso]} · ` : ""}Planeje o dia por período.</p>
-            <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+        <div className={fe.overlay} onClick={() => setEdit(null)}>
+          <div className={fe.modal} onClick={e => e.stopPropagation()}>
+            <div className={fe.modalTop}>
               <div>
-                <label className={rt.lbl}>Tema do dia (opcional)</label>
-                <input value={edit.title} className={rt.input} placeholder="Ex: Praia, Ceia em família, Dia de descanso"
-                  onChange={e => setEdit(p => ({ ...p, title: e.target.value }))} />
+                <h3 className={`${fe.modalTitle} ${serif.className}`}>{fmtLongo(edit.iso)}</h3>
+                {ESPECIAIS[edit.iso] && <span className={fe.especial}>{ESPECIAIS[edit.iso]}</span>}
+              </div>
+              <button type="button" className={fe.close} onClick={() => setEdit(null)} title="Fechar">✕</button>
+            </div>
+
+            <label className={fe.lbl}>Tema do dia</label>
+            <input value={edit.title} className={fe.input} placeholder="Praia, ceia em família, dia de não fazer nada…"
+              onChange={e => setEdit(p => ({ ...p, title: e.target.value }))} />
+
+            <label className={fe.lbl}>Atividades</label>
+            <div className={fe.editList}>
+              {edit.items.length === 0 && <p className={fe.vazioTxt}>Nada ainda — e tudo bem.</p>}
+              {PERIODOS.flatMap(per => edit.items.filter(i => i.p === per)).map(i => (
+                <div key={i.id} className={fe.editRow} style={{ "--c": PER[i.p].color }}>
+                  <button type="button" className={fe.perTag}
+                    onClick={() => setEdit(p => ({ ...p, items: p.items.map(x => x.id === i.id ? { ...x, p: PERIODOS[(PERIODOS.indexOf(x.p) + 1) % 3] } : x) }))}
+                    title="Trocar período">{PER[i.p].label}</button>
+                  <input value={i.t} className={fe.input}
+                    onChange={e => setEdit(p => ({ ...p, items: p.items.map(x => x.id === i.id ? { ...x, t: e.target.value } : x) }))} />
+                  <button type="button" className={fe.del} title="Remover"
+                    onClick={() => setEdit(p => ({ ...p, items: p.items.filter(x => x.id !== i.id) }))}>✕</button>
+                </div>
+              ))}
+            </div>
+            <div className={fe.addBox}>
+              <div className={fe.perPick}>
+                {PERIODOS.map(per => (
+                  <button key={per} type="button" onClick={() => setEdit(p => ({ ...p, per }))}
+                    className={`${fe.perBtn} ${edit.per === per ? fe.perOn : ""}`} style={{ "--c": PER[per].color }}>
+                    <i />{PER[per].label}
+                  </button>
+                ))}
+              </div>
+              <div className={fe.addRow}>
+                <input value={edit.novo} className={fe.input} placeholder="Nova atividade"
+                  onChange={e => setEdit(p => ({ ...p, novo: e.target.value }))}
+                  onKeyDown={e => e.key === "Enter" && addItemEdit()} autoFocus />
+                <button type="button" className={fe.btnSoft} onClick={addItemEdit}>Adicionar</button>
+              </div>
+            </div>
+
+            <label className={fe.lbl}>Anotações</label>
+            <textarea value={edit.note} rows={2} className={fe.input} style={{ resize: "vertical" }}
+              placeholder="Endereço, reserva, horário, quem vai…"
+              onChange={e => setEdit(p => ({ ...p, note: e.target.value }))} />
+
+            <div className={fe.modalBtns}>
+              <button type="button" onClick={() => setEdit(null)} className={fe.btnGhost}>Cancelar</button>
+              <button type="button" onClick={salvarDia} className={fe.btnMain}>Salvar dia</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <main className={fe.content}>
+        <Link href="/" className={fe.back}>← Hub</Link>
+
+        {/* Abertura */}
+        <header className={fe.hero}>
+          <div className={fe.heroLeft}>
+            <span className={fe.pill}><i />Modo férias · 24 dez → 18 jan</span>
+            <h1 className={`${fe.heroNum} ${serif.className}`}>
+              {hero.num}<small>{hero.unid}</small>
+            </h1>
+            <p className={fe.heroTxt}>{hero.texto}</p>
+            <p className={`${fe.frase} ${serif.className}`}>{frase}</p>
+          </div>
+
+          <div className={fe.heroStats}>
+            <div><b className={serif.className}>{planejados}<small>/{DIAS.length}</small></b><span>dias com plano</span></div>
+            <div><b className={serif.className}>{feitos}<small>/{todos.length}</small></b><span>momentos vividos</span></div>
+            <div><b className={serif.className}>{pendAbertas}</b><span>{pendAbertas === 1 ? "pendência" : "pendências"}</span></div>
+          </div>
+
+          {/* Linha do período: um ponto por dia */}
+          <div className={fe.trilha}>
+            {DIAS.map(iso => (
+              <span key={iso} title={`${fmtLongo(iso)}${ESPECIAIS[iso] ? ` · ${ESPECIAIS[iso]}` : ""}`}
+                className={`${fe.ponto} ${temPlano(iso) ? fe.pontoPlano : ""} ${ESPECIAIS[iso] ? fe.pontoEsp : ""} ${iso === hoje ? fe.pontoHoje : ""} ${iso < hoje ? fe.pontoPassou : ""}`} />
+            ))}
+          </div>
+          <span className={fe.sync} data-falha={falhaSalvar && !salvando ? "1" : undefined}>
+            {salvando ? "Salvando…" : falhaSalvar ? "Não salvou · tente de novo" : carregou.current && !erro ? "Salvo" : ""}
+          </span>
+        </header>
+
+        {loading && <div className={fe.loading}>Carregando…</div>}
+        {erro && !loading && (
+          <div className={fe.erro}>
+            <p><b>Não foi possível carregar.</b> {erro}</p>
+            <button onClick={carregar} className={fe.btnSoft}>Tentar novamente</button>
+          </div>
+        )}
+
+        {!loading && !erro && (
+          <div className={fe.layout}>
+            <div className={fe.semanas}>
+              {grupos.map(g => {
+                const nItens = g.dias.reduce((s, iso) => s + (plano.days[iso]?.items?.length ?? 0), 0);
+                return (
+                  <section key={g.chave} className={fe.card}>
+                    <div className={fe.semHead}>
+                      <h2 className={serif.className}>{g.nome}</h2>
+                      <span>{g.faixa}</span>
+                      <em>{nItens ? `${nItens} ${nItens > 1 ? "atividades" : "atividade"}` : ""}</em>
+                    </div>
+                    {g.dias.map(iso => {
+                      const d = isoToDate(iso);
+                      const info = dia(iso);
+                      const evs = evDoDia(iso);
+                      const passado = iso < hoje;
+                      const fds = d.getDay() === 0 || d.getDay() === 6;
+                      const vazio = !info.title && info.items.length === 0 && evs.length === 0 && !ESPECIAIS[iso];
+                      return (
+                        <div key={iso} className={`${fe.day} ${passado ? fe.dayPast : ""} ${iso === hoje ? fe.dayToday : ""} ${fds ? fe.dayFds : ""}`}>
+                          <div className={`${fe.date} ${ESPECIAIS[iso] ? fe.dateEsp : ""}`}>
+                            <span>{DAY_ABR[d.getDay()]}</span>
+                            <b className={serif.className}>{d.getDate()}</b>
+                            {(d.getDate() === 1 || iso === INICIO) && <small>{MES_ABR[d.getMonth()]}</small>}
+                          </div>
+                          <button type="button" className={fe.body} onClick={() => abrirDia(iso)} title="Planejar o dia">
+                            {(info.title || ESPECIAIS[iso]) && (
+                              <span className={fe.headline}>
+                                {info.title && <b>{info.title}</b>}
+                                {ESPECIAIS[iso] && <span className={fe.especial}>{ESPECIAIS[iso]}</span>}
+                              </span>
+                            )}
+                            {(info.items.length > 0 || evs.length > 0) && (
+                              <span className={fe.items}>
+                                {evs.map(e => (
+                                  <span key={`e${e.sheetRow}`} className={fe.evento}>{e.horario ? `${e.horario} · ` : ""}{e.activity}</span>
+                                ))}
+                                {PERIODOS.flatMap(per => info.items.filter(i => i.p === per)).map(i => (
+                                  <span key={i.id} role="checkbox" aria-checked={i.done} tabIndex={0}
+                                    className={`${fe.item} ${i.done ? fe.itemDone : ""}`} style={{ "--c": PER[i.p].color }}
+                                    onClick={e => { e.stopPropagation(); alternarItem(iso, i.id); }}
+                                    onKeyDown={e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); e.stopPropagation(); alternarItem(iso, i.id); } }}
+                                    title={`${PER[i.p].label} · clique para marcar como feito`}>
+                                    <i>{i.done ? "✓" : ""}</i>{i.t}
+                                  </span>
+                                ))}
+                              </span>
+                            )}
+                            {info.note && <span className={fe.note}>{info.note}</span>}
+                            {vazio && <span className={fe.livre}>{passado ? "—" : "livre"}</span>}
+                          </button>
+                          <button type="button" className={fe.add} onClick={() => abrirDia(iso)} title="Planejar o dia">+</button>
+                        </div>
+                      );
+                    })}
+                  </section>
+                );
+              })}
+            </div>
+
+            {/* Lateral */}
+            <aside className={fe.side}>
+              {destaque && (
+                <div className={`${fe.card} ${fe.postal}`}>
+                  <span className={fe.postalLbl}>{durante ? "Hoje" : "Primeiro dia"}</span>
+                  <div className={`${fe.postalTitle} ${serif.className}`}>{destaque.title || fmtLongo(destaqueIso)}</div>
+                  <div className={fe.postalSub}>{destaque.title ? fmtLongo(destaqueIso) : ESPECIAIS[destaqueIso] ?? "Nada planejado ainda"}</div>
+                  <div className={fe.periodos}>
+                    {PERIODOS.map(per => {
+                      const its = destaque.items.filter(i => i.p === per);
+                      return (
+                        <div key={per} className={fe.periodo} style={{ "--c": PER[per].color }}>
+                          <span>{PER[per].label}</span>
+                          {its.length ? its.map(i => <b key={i.id} className={i.done ? fe.riscado : ""}>{i.t}</b>) : <em>livre</em>}
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <button type="button" className={fe.link} onClick={() => abrirDia(destaqueIso)}>Planejar este dia →</button>
+                </div>
+              )}
+
+              <div className={`${fe.card} ${fe.andamento}`}>
+                <Anel pct={pct} />
+                <div>
+                  <b className={serif.className}>{feitos}<small>/{todos.length}</small></b>
+                  <span>momentos vividos</span>
+                </div>
               </div>
 
-              <div>
-                <label className={rt.lbl}>Atividades</label>
-                <div className={fe.editList}>
-                  {edit.items.length === 0 && <p className={fe.editEmpty}>Nenhuma atividade ainda.</p>}
-                  {PERIODOS.flatMap(per => edit.items.filter(i => i.p === per)).map(i => (
-                    <div key={i.id} className={fe.editRow} style={{ "--c": PER[i.p].color }}>
-                      <button type="button" className={fe.perTag}
-                        onClick={() => setEdit(p => ({ ...p, items: p.items.map(x => x.id === i.id ? { ...x, p: PERIODOS[(PERIODOS.indexOf(x.p) + 1) % 3] } : x) }))}
-                        title="Trocar período">{PER[i.p].label}</button>
-                      <input value={i.t} className={fe.editInput}
-                        onChange={e => setEdit(p => ({ ...p, items: p.items.map(x => x.id === i.id ? { ...x, t: e.target.value } : x) }))} />
-                      <button type="button" className={fe.editDel} title="Remover"
-                        onClick={() => setEdit(p => ({ ...p, items: p.items.filter(x => x.id !== i.id) }))}>✕</button>
+              <div className={fe.card}>
+                <div className={`${fe.sideTitle} ${serif.className}`}>Pendências</div>
+                <div className={fe.pendList}>
+                  {plano.pend.length === 0 && <p className={fe.vazioTxt}>Reservas, compras, malas… anote aqui e esqueça.</p>}
+                  {[...plano.pend].sort((a, b) => a.done - b.done).map(x => (
+                    <div key={x.id} className={`${fe.pend} ${x.done ? fe.pendDone : ""}`}>
+                      <button type="button" className={fe.check} onClick={() => alternarPend(x.id)} aria-label={x.done ? "Desmarcar" : "Marcar como feita"}>{x.done ? "✓" : ""}</button>
+                      <span>{x.text}</span>
+                      <button type="button" className={fe.del} onClick={() => removerPend(x.id)} title="Remover">✕</button>
                     </div>
                   ))}
                 </div>
-                <div className={fe.addLine}>
-                  <div className={rt.pick}>
-                    {PERIODOS.map(per => (
-                      <button key={per} type="button" onClick={() => setEdit(p => ({ ...p, per }))}
-                        className={`${rt.pickBtn} ${edit.per === per ? rt.pickOn : ""}`} style={{ "--c": PER[per].color }}>
-                        <i />{PER[per].label}
-                      </button>
-                    ))}
-                  </div>
-                  <div className={fe.addRow}>
-                    <input value={edit.novo} className={rt.input} placeholder="Nova atividade"
-                      onChange={e => setEdit(p => ({ ...p, novo: e.target.value }))}
-                      onKeyDown={e => e.key === "Enter" && addItemEdit()} autoFocus />
-                    <button type="button" className={fe.addBtn} onClick={addItemEdit}>Adicionar</button>
-                  </div>
+                <div className={fe.addRow} style={{ marginTop: 12 }}>
+                  <input value={novaPend} className={fe.input} placeholder="Nova pendência"
+                    onChange={e => setNovaPend(e.target.value)} onKeyDown={e => e.key === "Enter" && addPend()} />
+                  <button type="button" className={fe.btnSoft} onClick={addPend} aria-label="Adicionar pendência">+</button>
                 </div>
               </div>
-
-              <div>
-                <label className={rt.lbl}>Anotações</label>
-                <textarea value={edit.note} rows={2} className={rt.input} style={{ resize: "vertical" }}
-                  placeholder="Endereço, reserva, horário, quem vai…"
-                  onChange={e => setEdit(p => ({ ...p, note: e.target.value }))} />
-              </div>
-            </div>
-            <div className={rt.mBtns}>
-              <button type="button" onClick={() => setEdit(null)} className={rt.cancel}>Cancelar</button>
-              <button type="button" onClick={salvarDia} className={rt.save}>Salvar dia</button>
-            </div>
+            </aside>
           </div>
-        </div>
-      )}
-
-      {/* Cabeçalho */}
-      <header className={ex.top}>
-        <div className={ex.topLeft}>
-          <span className={ex.eyebrow}>Rotina · 24 de dezembro a 18 de janeiro</span>
-          <h1 className={ex.title}>Férias</h1>
-        </div>
-        <div className={ex.topRight}>
-          <span className={fe.sync} style={falhaSalvar && !salvando ? { color: "#f87171" } : undefined}>{salvando ? "Salvando…" : falhaSalvar ? "Não salvou · tente de novo" : carregou.current && !erro ? "Salvo" : ""}</span>
-        </div>
-      </header>
-
-      {/* Resumo */}
-      <div className={ex.tabs}>
-        {[
-          { label: contagem.rotulo,   value: contagem.valor,                 hint: contagem.dica, color: ACCENT },
-          { label: "Dias planejados", value: `${planejados}/${DIAS.length}`, hint: "com tema ou atividade", color: "#38bdf8" },
-          { label: "Atividades",      value: `${feitos}/${todos.length}`,    hint: todos.length ? `${pct}% feitas` : "nenhuma ainda", color: "#a78bfa" },
-          { label: "Pendências",      value: String(pendAbertas),           hint: pendAbertas ? "para resolver" : "tudo resolvido", color: "#fbbf24" },
-        ].map(s => (
-          <div key={s.label} className={ex.tabBox} style={{ "--t": s.color }}>
-            <span className={ex.tabLabel}><span className={ex.tabDot} />{s.label}</span>
-            <span className={ex.tabValue} style={{ color: s.color }}>{s.value}</span>
-            <span className={ex.tabHint}>{s.hint}</span>
-          </div>
-        ))}
-      </div>
-
-      {loading && <div className={ex.loading}>Carregando férias…</div>}
-      {erro && !loading && (
-        <div className={ex.errorBox}>
-          <p><b>Não foi possível carregar.</b> {erro}</p>
-          <button onClick={carregar} className={ex.retryBtn}>Tentar novamente</button>
-        </div>
-      )}
-
-      {!loading && !erro && (
-        <div className={ex.layout}>
-          <div className={ex.mainArea}>
-            {grupos.map((g, gi) => {
-              const temHoje = g.dias.includes(hoje);
-              const nItens = g.dias.reduce((s, iso) => s + (plano.days[iso]?.items?.length ?? 0), 0);
-              return (
-                <section key={g.chave} className={ex.listPanel}>
-                  <div className={ex.sectionHead}>
-                    <span className={ex.sectionDot} style={{ background: temHoje || (antes && gi === 0) ? ACCENT : "rgba(255,255,255,0.3)", boxShadow: temHoje || (antes && gi === 0) ? `0 0 10px ${ACCENT}` : "none" }} />
-                    <span className={ex.sectionName}>{g.nome}</span>
-                    <span className={ex.sectionCount}>{g.faixa}</span>
-                    <span className={ex.sectionTotal}>{nItens ? `${nItens} atividade${nItens > 1 ? "s" : ""}` : ""}</span>
-                  </div>
-                  {g.dias.map(iso => {
-                    const d = isoToDate(iso);
-                    const info = dia(iso);
-                    const evs = evDoDia(iso);
-                    const passado = iso < hoje;
-                    const ehHoje = iso === hoje;
-                    const fds = d.getDay() === 0 || d.getDay() === 6;
-                    const vazio = !info.title && info.items.length === 0 && evs.length === 0 && !ESPECIAIS[iso];
-                    const corBarra = ESPECIAIS[iso] ? "#f472b6" : info.items.length ? ACCENT : "rgba(255,255,255,0.12)";
-                    return (
-                      <div key={iso} className={`${ev.day} ${fe.day} ${passado ? ev.dayPast : ""} ${ehHoje ? fe.dayToday : ""} ${fds ? ev.weekend : ""}`} style={{ "--c": corBarra }}>
-                        <div className={ev.date}>
-                          <span>{DAY_ABR[d.getDay()]}</span>
-                          <b>{d.getDate()}</b>
-                          {d.getDate() === 1 || iso === INICIO ? <small className={fe.mes}>{MES_ABR[d.getMonth()]}</small> : null}
-                        </div>
-                        <button type="button" className={fe.body} onClick={() => abrirDia(iso)} title="Planejar o dia">
-                          {(info.title || ESPECIAIS[iso]) && (
-                            <span className={fe.headline}>
-                              {info.title && <b>{info.title}</b>}
-                              {ESPECIAIS[iso] && <span className={ev.holiday}>{ESPECIAIS[iso]}</span>}
-                            </span>
-                          )}
-                          {(info.items.length > 0 || evs.length > 0) && (
-                            <span className={ev.items}>
-                              {evs.map(e => (
-                                <span key={`e${e.sheetRow}`} className={fe.evento}>{e.horario ? `${e.horario} · ` : ""}{e.activity}</span>
-                              ))}
-                              {PERIODOS.flatMap(per => info.items.filter(i => i.p === per)).map(i => (
-                                <span key={i.id} role="checkbox" aria-checked={i.done} tabIndex={0}
-                                  className={`${fe.item} ${i.done ? fe.itemDone : ""}`} style={{ "--c": PER[i.p].color }}
-                                  onClick={e => { e.stopPropagation(); alternarItem(iso, i.id); }}
-                                  onKeyDown={e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); e.stopPropagation(); alternarItem(iso, i.id); } }}
-                                  title={`${PER[i.p].label} · clique para marcar como feito`}>
-                                  <i>{i.done ? "✓" : ""}</i>{i.t}
-                                </span>
-                              ))}
-                            </span>
-                          )}
-                          {info.note && <span className={fe.note}>{info.note}</span>}
-                          {vazio && <span className={ev.none}>{passado ? "—" : "livre · toque para planejar"}</span>}
-                        </button>
-                        <button type="button" className={ev.add} onClick={() => abrirDia(iso)} title="Planejar o dia">+</button>
-                      </div>
-                    );
-                  })}
-                </section>
-              );
-            })}
-          </div>
-
-          {/* Lateral */}
-          <div className={ex.side}>
-            {destaque && (
-              <div className={ex.panel} style={{ background: `radial-gradient(120% 90% at 100% 0%, ${ACCENT}22, transparent 65%), linear-gradient(180deg, rgba(255,255,255,0.045), rgba(255,255,255,0.02))`, borderColor: `${ACCENT}55` }}>
-                <span className={rt.nowLbl} style={{ color: ACCENT }}><i style={{ background: ACCENT }} />{durante ? "Hoje" : "Primeiro dia"}</span>
-                <div className={rt.nowName}>{destaque.title || fmtLongo(destaqueIso)}</div>
-                <div className={rt.nowMeta}>{destaque.title ? fmtLongo(destaqueIso) : ESPECIAIS[destaqueIso] ?? "Nada planejado ainda"}</div>
-                <div className={fe.periodos}>
-                  {PERIODOS.map(per => {
-                    const its = destaque.items.filter(i => i.p === per);
-                    return (
-                      <div key={per} className={fe.periodo} style={{ "--c": PER[per].color }}>
-                        <span>{PER[per].label}</span>
-                        {its.length ? its.map(i => <b key={i.id} className={i.done ? fe.riscado : ""}>{i.t}</b>) : <em>livre</em>}
-                      </div>
-                    );
-                  })}
-                </div>
-                <button type="button" className={fe.linkBtn} onClick={() => abrirDia(destaqueIso)}>Planejar este dia →</button>
-              </div>
-            )}
-
-            <div className={ex.panel}>
-              <div className={ex.panelTitle}>Andamento</div>
-              <div className={ex.ringPanel}>
-                <Ring pct={pct} color={ACCENT} size={88} stroke={9}>
-                  <span className={ex.ringPct}>{pct}%</span>
-                </Ring>
-                <div className={ex.ringInfo}>
-                  <span className={ex.bigValue}>{feitos}<span style={{ fontSize: 15, color: "rgba(255,255,255,0.4)" }}>/{todos.length}</span></span>
-                  <span className={ex.ringSub}>atividades feitas</span>
-                </div>
-              </div>
-            </div>
-
-            <div className={ex.panel}>
-              <div className={ex.panelTitle}>Pendências antes e durante</div>
-              <div className={fe.pendList}>
-                {plano.pend.length === 0 && <p className={fe.editEmpty}>Reservas, compras, malas… anote aqui.</p>}
-                {[...plano.pend].sort((a, b) => a.done - b.done).map(x => (
-                  <div key={x.id} className={`${fe.pend} ${x.done ? fe.pendDone : ""}`}>
-                    <button type="button" className={fe.pendCheck} onClick={() => alternarPend(x.id)} aria-label={x.done ? "Desmarcar" : "Marcar como feita"}>{x.done ? "✓" : ""}</button>
-                    <span>{x.text}</span>
-                    <button type="button" className={fe.editDel} onClick={() => removerPend(x.id)} title="Remover">✕</button>
-                  </div>
-                ))}
-              </div>
-              <div className={fe.addRow} style={{ marginTop: 10 }}>
-                <input value={novaPend} className={rt.input} placeholder="Nova pendência"
-                  onChange={e => setNovaPend(e.target.value)} onKeyDown={e => e.key === "Enter" && addPend()} />
-                <button type="button" className={fe.addBtn} onClick={addPend}>+</button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+        )}
+      </main>
     </div>
   );
 }
