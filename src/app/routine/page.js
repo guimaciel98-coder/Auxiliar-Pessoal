@@ -22,7 +22,7 @@ const CAT = {
   "refeição":  { color: "#fbbf24", label: "Refeição" },
 };
 const CAT_ORDER   = ["trabalho","pdv","treino","estudo","refeição","pessoal","sono","livre"];
-const CAT_OPTIONS = ["pessoal","trabalho","treino","livre","refeição"];
+const CAT_OPTIONS = ["pessoal","trabalho","estudo","treino","livre","refeição"];
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 function nowBRT() {
@@ -143,7 +143,9 @@ function TabDia({ selectedDay, onDayChange }) {
     const endMin = block.minutes + block.duration;
     const endHH  = String(Math.floor(endMin / 60) % 24).padStart(2, "0");
     const endMM  = String(endMin % 60).padStart(2, "0");
-    setEditing({ sheetRow: block.sheetRow, dia: selectedDay, atividade: block.activity, categoria: block.category, inicio: block.time, fim: `${endHH}:${endMM}` });
+    // A edição abre na mesma categoria que a lista mostra (um "Estudo" salvo como trabalho abre como Estudo).
+    const catVista = effectiveCat(block.activity, block.category);
+    setEditing({ sheetRow: block.sheetRow, dia: selectedDay, atividade: block.activity, categoria: CAT_OPTIONS.includes(catVista) ? catVista : block.category, inicio: block.time, fim: `${endHH}:${endMM}` });
   }
 
   async function handleSaveEdit() {

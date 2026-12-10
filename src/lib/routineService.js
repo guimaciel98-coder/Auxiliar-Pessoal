@@ -51,6 +51,7 @@ const CATEGORIES = {
   trabalho:  { label: "Trabalho", color: "#2196f3" },
   pessoal:   { label: "Pessoal",  color: "#94a3b8" },
   livre:     { label: "Livre",    color: "#10b981" },
+  estudo:    { label: "Estudo",   color: "#f472b6" },
   "refeição":{ label: "Refeição", color: "#f59e0b" },
 };
 
