@@ -51,6 +51,7 @@ const NAV_FULL = [
     children: [
       { label: "Minha Rotina", path: "/routine",         icon: "calendar", exact: true },
       { label: "Eventos",      path: "/routine/events",  icon: "star" },
+      { label: "Férias",       path: "/routine/ferias",  icon: "sun" },
     ],
   },
   {
