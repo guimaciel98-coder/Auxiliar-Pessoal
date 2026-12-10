@@ -402,3 +402,57 @@
   .modalBtns button { flex: 1; height: 50px; font-size: 15px; }
 }
 @keyframes folha { from { transform: translateY(100%); } to { transform: none; } }
+
+/* ── Fundos em teste ──────────────────────────────────────────────────── */
+.fundos { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.fundos button {
+  padding: 6px 11px; border-radius: 99px; font-size: 12px; font-weight: 600; color: var(--muted);
+  background: rgba(255, 255, 255, 0.55); border: 1px solid var(--line);
+}
+.fundos button.fundoOn { color: #fff; background: var(--sea); border-color: var(--sea); }
+
+/* A · Pôr do sol: céu pêssego e rosado, sol baixo e grande, mar dourado */
+.page[data-fundo]::before { content: ""; position: fixed; inset: 0; z-index: -2; pointer-events: none; }
+.page[data-fundo="atual"]::before { display: none; }
+.page[data-fundo="a"]::before {
+  background: linear-gradient(180deg, #fde4cf 0%, #f9d5d0 28%, #f4e6dc 58%, #f6ead8 100%);
+}
+.page[data-fundo="a"] .sun {
+  top: auto; bottom: 40px; right: 8%; width: 620px; height: 620px;
+  background: radial-gradient(circle, rgba(255, 160, 110, 0.55) 0%, rgba(255, 190, 150, 0.28) 32%, transparent 66%);
+}
+.page[data-fundo="a"] .wave1 { fill: rgba(224, 122, 95, 0.12); }
+.page[data-fundo="a"] .wave2 { fill: rgba(242, 180, 90, 0.12); }
+
+/* B · Mar aberto: céu claro em cima, linha do horizonte, mar ocupando a parte de baixo */
+.page[data-fundo="b"]::before {
+  background: linear-gradient(180deg, #e4f3fb 0%, #d6ecf6 24%, #f4f1e6 24.4%, #b9e0dc 25%, #a6d6d1 48%, #cde7e1 78%, #efe6d2 100%);
+}
+.page[data-fundo="b"] .sun {
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.9) 0%, rgba(255, 245, 225, 0.4) 30%, transparent 66%);
+}
+.page[data-fundo="b"] .sea { height: 170px; }
+.page[data-fundo="b"] .wave1 { fill: rgba(42, 157, 143, 0.16); }
+.page[data-fundo="b"] .wave2 { fill: rgba(255, 255, 255, 0.35); }
+
+/* C · Sombra de coqueiro: areia clara com a sombra das folhas balançando */
+.page[data-fundo="c"]::before {
+  background: linear-gradient(180deg, #f6f0e3 0%, #f3eadb 50%, #efe2cc 100%);
+}
+.page[data-fundo="c"] .sun { opacity: .7; }
+.coqueiro { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+.coqueiro svg { position: absolute; fill: rgba(52, 92, 66, 0.16); stroke: rgba(52, 92, 66, 0.16); filter: blur(2px); }
+.folha1 { top: -40px; right: -10px; width: 620px; transform-origin: 90% 10%; animation: balanca 9s ease-in-out infinite; }
+.folha2 { top: 160px; right: -60px; width: 520px; transform-origin: 95% 20%; animation: balanca2 12s ease-in-out infinite; opacity: .8; }
+@keyframes balanca  { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(3deg); } }
+@keyframes balanca2 { 0%, 100% { transform: rotate(-14deg); } 50% { transform: rotate(-8deg); } }
+
+@media (max-width: 768px) {
+  .fundos button { padding: 8px 12px; font-size: 12.5px; }
+  .page[data-fundo="a"] .sun { width: 420px; height: 420px; right: -100px; bottom: 120px; }
+  .folha1 { width: 330px; right: -30px; top: -30px; }
+  .folha2 { width: 280px; right: -70px; top: 190px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .folha1, .folha2 { animation: none; }
+}

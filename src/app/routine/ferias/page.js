@@ -97,6 +97,35 @@ function Anel({ pct }) {
   );
 }
 
+// Fundos em teste (escolha fica salva só neste aparelho)
+const FUNDOS = [
+  { id: "atual", nome: "Atual" },
+  { id: "a",     nome: "A · Pôr do sol" },
+  { id: "b",     nome: "B · Mar aberto" },
+  { id: "c",     nome: "C · Sombra de coqueiro" },
+];
+
+// Folha de coqueiro desenhada em SVG: um talo curvo com folíolos dos dois lados
+function Folha({ className }) {
+  const fol = [];
+  for (let i = 0; i < 22; i++) {
+    const t = i / 21;
+    const x = 40 + t * 360, y = 60 + Math.sin(t * 2.2) * 70 + t * 40;
+    const len = 120 - t * 70;
+    const ang = 12 + t * 18;
+    fol.push(<ellipse key={"a" + i} cx={x} cy={y} rx={len / 2} ry={7 - t * 3} transform={`rotate(${ang + 55} ${x} ${y}) translate(${len / 2.2} 0)`} />);
+    fol.push(<ellipse key={"b" + i} cx={x} cy={y} rx={len / 2} ry={7 - t * 3} transform={`rotate(${ang - 75} ${x} ${y}) translate(${len / 2.2} 0)`} />);
+  }
+  return (
+    <svg className={className} viewBox="0 0 520 380" aria-hidden="true">
+      <g transform="translate(520 0) scale(-1 1)">
+        <path d="M40 60 Q 220 40 400 170" fill="none" strokeWidth="6" />
+        {fol}
+      </g>
+    </svg>
+  );
+}
+
 export default function FeriasPage() {
   // "Hoje" é calculado só no aparelho: o servidor usa outro fuso (à noite já seria o dia seguinte)
   const [hojeLocal, setHojeLocal] = useState(null);
@@ -113,6 +142,9 @@ export default function FeriasPage() {
   const [aba, setAba]           = useState("dias");   // celular: "dias" ou "pend"
   const [sel, setSel]           = useState(null);     // dia escolhido na faixa de datas
   const stripRef = useRef(null);
+  const [fundo, setFundo] = useState("atual");
+  useEffect(() => { const s = localStorage.getItem("ferias_fundo"); if (s) setFundo(s); }, []);
+  const trocarFundo = id => { setFundo(id); localStorage.setItem("ferias_fundo", id); };
 
   const carregou  = useRef(false);
   const saveTimer = useRef(null);
@@ -252,13 +284,19 @@ export default function FeriasPage() {
   if (!hojeLocal) return <div className={`${fe.page} ${serif.variable}`}><Navigation /></div>;
 
   return (
-    <div className={`${fe.page} ${serif.variable}`}>
+    <div className={`${fe.page} ${serif.variable}`} data-fundo={fundo}>
       {/* Mar ao fundo: ondas suaves, bem lentas */}
       <div className={fe.sea} aria-hidden="true">
         <svg className={fe.wave1} viewBox="0 0 1440 120" preserveAspectRatio="none"><path d="M0 60 C 240 20 480 100 720 60 S 1200 20 1440 60 L1440 120 L0 120 Z" /></svg>
         <svg className={fe.wave2} viewBox="0 0 1440 120" preserveAspectRatio="none"><path d="M0 70 C 200 100 520 30 760 70 S 1240 100 1440 60 L1440 120 L0 120 Z" /></svg>
       </div>
       <div className={fe.sun} aria-hidden="true" />
+      {fundo === "c" && (
+        <div className={fe.coqueiro} aria-hidden="true">
+          <Folha className={fe.folha1} />
+          <Folha className={fe.folha2} />
+        </div>
+      )}
 
       <Navigation />
 
@@ -331,6 +369,11 @@ export default function FeriasPage() {
         <header className={fe.hero}>
           <div className={fe.heroLeft}>
             <span className={fe.pill}><i />Modo férias · 24 dez → 18 jan</span>
+            <div className={fe.fundos} role="group" aria-label="Testar fundo">
+              {FUNDOS.map(o => (
+                <button key={o.id} type="button" className={fundo === o.id ? fe.fundoOn : ""} onClick={() => trocarFundo(o.id)}>{o.nome}</button>
+              ))}
+            </div>
             <h1 className={`${fe.heroNum} ${serif.className}`}>
               {hero.num}<small>{hero.unid}</small>
             </h1>
