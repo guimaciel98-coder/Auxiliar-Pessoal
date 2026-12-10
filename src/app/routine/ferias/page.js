@@ -231,7 +231,6 @@ export default function FeriasPage() {
       : { num: "✓", unid: "", texto: "férias vividas" };
 
   const destaqueIso = durante ? hoje : antes ? INICIO : null;
-  const destaque    = destaqueIso ? dia(destaqueIso) : null;
   const evDoDia     = iso => eventos.filter(e => e.date === iso);
   const diaSel      = sel ?? destaqueIso ?? INICIO;
 
@@ -449,31 +448,6 @@ export default function FeriasPage() {
 
             {/* Lateral */}
             <aside className={fe.side}>
-              {destaque && (
-                <div className={`${fe.card} ${fe.postal}`}>
-                  <span className={fe.postalLbl}>{durante ? "Hoje" : "Primeiro dia"}</span>
-                  <div className={`${fe.postalTitle} ${serif.className}`}>{destaque.title || fmtLongo(destaqueIso)}</div>
-                  <div className={fe.postalSub}>{destaque.title ? fmtLongo(destaqueIso) : ESPECIAIS[destaqueIso] ?? "Nada planejado ainda"}</div>
-                  <div className={fe.periodos}>
-                    {PERIODOS.map(per => {
-                      const its = destaque.items.filter(i => i.p === per);
-                      return (
-                        <div key={per} className={fe.periodo} style={{ "--c": PER[per].color }}>
-                          <span>{PER[per].label}</span>
-                          {its.length ? its.map(i => (
-                            <button key={i.id} type="button" className={`${fe.pItem} ${i.done ? fe.pItemDone : ""}`}
-                              onClick={() => alternarItem(destaqueIso, i.id)} title="Marcar como feito">
-                              <i>{i.done ? "✓" : ""}</i>{i.t}
-                            </button>
-                          )) : <em>livre</em>}
-                        </div>
-                      );
-                    })}
-                  </div>
-                  <button type="button" className={fe.link} onClick={() => abrirDia(destaqueIso)}>Planejar este dia →</button>
-                </div>
-              )}
-
               <div className={`${fe.card} ${fe.andamento}`}>
                 <Anel pct={pct} />
                 <div>
