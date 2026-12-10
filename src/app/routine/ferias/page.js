@@ -8,7 +8,7 @@ import { Fraunces } from "next/font/google";
 import Navigation from "@/components/ui/Navigation";
 import fe from "./Ferias.module.css";
 
-const serif = Fraunces({ subsets: ["latin"], weight: ["400", "500", "600"], style: ["normal", "italic"], display: "swap" });
+const serif = Fraunces({ subsets: ["latin"], weight: ["400", "500", "600"], style: ["normal", "italic"], display: "swap", variable: "--font-serif" });
 
 // ── Período ──────────────────────────────────────────────────────────────────
 const INICIO = "2026-12-24";
@@ -107,6 +107,9 @@ export default function FeriasPage() {
   const [falhaSalvar, setFalhaSalvar] = useState(false);
   const [edit, setEdit]         = useState(null);   // { iso, title, note, items, novo, per }
   const [novaPend, setNovaPend] = useState("");
+  const [aba, setAba]           = useState("dias");   // celular: "dias" ou "pend"
+  const [sel, setSel]           = useState(null);     // dia escolhido na faixa de datas
+  const stripRef = useRef(null);
 
   const carregou  = useRef(false);
   const saveTimer = useRef(null);
@@ -131,10 +134,16 @@ export default function FeriasPage() {
 
   useEffect(() => { carregar(); }, [carregar]);
 
-  // Fundo da página inteira no tom das férias (some ao sair da aba)
+  // Fundo da página inteira e barra do celular no tom das férias (voltam ao normal ao sair da aba)
   useEffect(() => {
     document.body.classList.add(fe.bodyFerias);
-    return () => document.body.classList.remove(fe.bodyFerias);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    const antes = meta?.getAttribute("content");
+    meta?.setAttribute("content", "#e6f3f1");
+    return () => {
+      document.body.classList.remove(fe.bodyFerias);
+      if (meta && antes) meta.setAttribute("content", antes);
+    };
   }, []);
 
   // Volta para a aba → recarrega (sincroniza com o celular), a menos que haja algo esperando para salvar
@@ -224,6 +233,19 @@ export default function FeriasPage() {
   const destaqueIso = durante ? hoje : antes ? INICIO : null;
   const destaque    = destaqueIso ? dia(destaqueIso) : null;
   const evDoDia     = iso => eventos.filter(e => e.date === iso);
+  const diaSel      = sel ?? destaqueIso ?? INICIO;
+
+  // Faixa de datas: começa centralizada no dia de hoje (ou no primeiro dia)
+  useEffect(() => {
+    const strip = stripRef.current; if (!strip) return;
+    const el = strip.querySelector(`[data-iso="${diaSel}"]`); if (!el) return;
+    strip.scrollTo({ left: el.offsetLeft - strip.clientWidth / 2 + el.clientWidth / 2, behavior: sel ? "smooth" : "auto" });
+  }, [diaSel, loading, aba, sel]);
+
+  function irPara(iso) {
+    setSel(iso);
+    document.getElementById(`d-${iso}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
 
   return (
     <div className={`${fe.page} ${serif.variable}`}>
@@ -279,7 +301,8 @@ export default function FeriasPage() {
               <div className={fe.addRow}>
                 <input value={edit.novo} className={fe.input} placeholder="Nova atividade"
                   onChange={e => setEdit(p => ({ ...p, novo: e.target.value }))}
-                  onKeyDown={e => e.key === "Enter" && addItemEdit()} autoFocus />
+                  onKeyDown={e => e.key === "Enter" && addItemEdit()}
+                  autoFocus={typeof window !== "undefined" && window.innerWidth > 768} />
                 <button type="button" className={fe.btnSoft} onClick={addItemEdit}>Adicionar</button>
               </div>
             </div>
@@ -329,6 +352,32 @@ export default function FeriasPage() {
           </span>
         </header>
 
+        {!loading && !erro && (
+          <div className={fe.mBar}>
+            <div className={fe.seg}>
+              <button type="button" className={aba === "dias" ? fe.segOn : ""} onClick={() => setAba("dias")}>Dias</button>
+              <button type="button" className={aba === "pend" ? fe.segOn : ""} onClick={() => setAba("pend")}>
+                Pendências{pendAbertas > 0 && <i>{pendAbertas}</i>}
+              </button>
+            </div>
+            {aba === "dias" && (
+              <div className={fe.strip} ref={stripRef}>
+                {DIAS.map(iso => {
+                  const d = isoToDate(iso);
+                  return (
+                    <button key={iso} type="button" data-iso={iso} onClick={() => irPara(iso)}
+                      className={`${fe.chip} ${iso === diaSel ? fe.chipOn : ""} ${ESPECIAIS[iso] ? fe.chipEsp : ""} ${iso < hoje ? fe.chipPast : ""}`}>
+                      <span>{DAY_ABR[d.getDay()]}</span>
+                      <b>{d.getDate()}</b>
+                      <i className={temPlano(iso) ? fe.chipDot : ""} />
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
         {loading && <div className={fe.loading}>Carregando…</div>}
         {erro && !loading && (
           <div className={fe.erro}>
@@ -338,7 +387,7 @@ export default function FeriasPage() {
         )}
 
         {!loading && !erro && (
-          <div className={fe.layout}>
+          <div className={fe.layout} data-aba={aba}>
             <div className={fe.semanas}>
               {grupos.map(g => {
                 const nItens = g.dias.reduce((s, iso) => s + (plano.days[iso]?.items?.length ?? 0), 0);
@@ -357,7 +406,7 @@ export default function FeriasPage() {
                       const fds = d.getDay() === 0 || d.getDay() === 6;
                       const vazio = !info.title && info.items.length === 0 && evs.length === 0 && !ESPECIAIS[iso];
                       return (
-                        <div key={iso} className={`${fe.day} ${passado ? fe.dayPast : ""} ${iso === hoje ? fe.dayToday : ""} ${fds ? fe.dayFds : ""}`}>
+                        <div key={iso} id={`d-${iso}`} className={`${fe.day} ${passado ? fe.dayPast : ""} ${iso === hoje ? fe.dayToday : ""} ${fds ? fe.dayFds : ""}`}>
                           <div className={`${fe.date} ${ESPECIAIS[iso] ? fe.dateEsp : ""}`}>
                             <span>{DAY_ABR[d.getDay()]}</span>
                             <b className={serif.className}>{d.getDate()}</b>
@@ -411,7 +460,12 @@ export default function FeriasPage() {
                       return (
                         <div key={per} className={fe.periodo} style={{ "--c": PER[per].color }}>
                           <span>{PER[per].label}</span>
-                          {its.length ? its.map(i => <b key={i.id} className={i.done ? fe.riscado : ""}>{i.t}</b>) : <em>livre</em>}
+                          {its.length ? its.map(i => (
+                            <button key={i.id} type="button" className={`${fe.pItem} ${i.done ? fe.pItemDone : ""}`}
+                              onClick={() => alternarItem(destaqueIso, i.id)} title="Marcar como feito">
+                              <i>{i.done ? "✓" : ""}</i>{i.t}
+                            </button>
+                          )) : <em>livre</em>}
                         </div>
                       );
                     })}
@@ -428,7 +482,7 @@ export default function FeriasPage() {
                 </div>
               </div>
 
-              <div className={fe.card}>
+              <div className={`${fe.card} ${fe.pendCard}`}>
                 <div className={`${fe.sideTitle} ${serif.className}`}>Pendências</div>
                 <div className={fe.pendList}>
                   {plano.pend.length === 0 && <p className={fe.vazioTxt}>Reservas, compras, malas… anote aqui e esqueça.</p>}
