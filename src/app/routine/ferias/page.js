@@ -97,14 +97,6 @@ function Anel({ pct }) {
   );
 }
 
-// Estilos dos quadros em teste (escolha fica salva só neste aparelho)
-const QUADROS = [
-  { id: "atual", nome: "Atual" },
-  { id: "x",     nome: "1 · Cartões soltos" },
-  { id: "y",     nome: "2 · Linha do tempo" },
-  { id: "z",     nome: "3 · Caderno" },
-];
-
 // Folha de coqueiro desenhada em SVG: um talo curvo com folíolos dos dois lados
 function Folha({ className }) {
   const fol = [];
@@ -142,9 +134,6 @@ export default function FeriasPage() {
   const [aba, setAba]           = useState("dias");   // celular: "dias" ou "pend"
   const [sel, setSel]           = useState(null);     // dia escolhido na faixa de datas
   const stripRef = useRef(null);
-  const [quadro, setQuadro] = useState("atual");
-  useEffect(() => { const s = localStorage.getItem("ferias_quadro"); if (s) setQuadro(s); }, []);
-  const trocarQuadro = id => { setQuadro(id); localStorage.setItem("ferias_quadro", id); };
 
   const carregou  = useRef(false);
   const saveTimer = useRef(null);
@@ -284,7 +273,7 @@ export default function FeriasPage() {
   if (!hojeLocal) return <div className={`${fe.page} ${serif.variable}`}><Navigation /></div>;
 
   return (
-    <div className={`${fe.page} ${serif.variable}`} data-quadro={quadro}>
+    <div className={`${fe.page} ${serif.variable}`}>
       {/* Mar ao fundo: ondas suaves, bem lentas */}
       <div className={fe.sea} aria-hidden="true">
         <svg className={fe.wave1} viewBox="0 0 1440 120" preserveAspectRatio="none"><path d="M0 60 C 240 20 480 100 720 60 S 1200 20 1440 60 L1440 120 L0 120 Z" /></svg>
@@ -368,11 +357,6 @@ export default function FeriasPage() {
         <header className={fe.hero}>
           <div className={fe.heroLeft}>
             <span className={fe.pill}><i />Modo férias · 24 dez → 18 jan</span>
-            <div className={fe.fundos} role="group" aria-label="Testar quadros">
-              {QUADROS.map(o => (
-                <button key={o.id} type="button" className={quadro === o.id ? fe.fundoOn : ""} onClick={() => trocarQuadro(o.id)}>{o.nome}</button>
-              ))}
-            </div>
             <h1 className={`${fe.heroNum} ${serif.className}`}>
               {hero.num}<small>{hero.unid}</small>
             </h1>
