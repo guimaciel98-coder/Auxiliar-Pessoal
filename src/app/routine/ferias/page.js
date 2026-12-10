@@ -98,7 +98,10 @@ function Anel({ pct }) {
 }
 
 export default function FeriasPage() {
-  const hoje = toISO(new Date());
+  // "Hoje" é calculado só no aparelho: o servidor usa outro fuso (à noite já seria o dia seguinte)
+  const [hojeLocal, setHojeLocal] = useState(null);
+  useEffect(() => { setHojeLocal(toISO(new Date())); }, []);
+  const hoje = hojeLocal ?? INICIO;
   const [plano, setPlano]       = useState(VAZIO);
   const [eventos, setEventos]   = useState([]);
   const [loading, setLoading]   = useState(true);
@@ -239,12 +242,14 @@ export default function FeriasPage() {
     const strip = stripRef.current; if (!strip) return;
     const el = strip.querySelector(`[data-iso="${diaSel}"]`); if (!el) return;
     strip.scrollTo({ left: el.offsetLeft - strip.clientWidth / 2 + el.clientWidth / 2, behavior: sel ? "smooth" : "auto" });
-  }, [diaSel, loading, aba, sel]);
+  }, [diaSel, loading, aba, sel, hojeLocal]);
 
   function irPara(iso) {
     setSel(iso);
     document.getElementById(`d-${iso}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
+
+  if (!hojeLocal) return <div className={`${fe.page} ${serif.variable}`}><Navigation /></div>;
 
   return (
     <div className={`${fe.page} ${serif.variable}`}>
