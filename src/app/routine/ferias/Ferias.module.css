@@ -411,35 +411,12 @@
 }
 .fundos button.fundoOn { color: #fff; background: var(--sea); border-color: var(--sea); }
 
-/* A · Pôr do sol: céu pêssego e rosado, sol baixo e grande, mar dourado */
-.page[data-fundo]::before { content: ""; position: fixed; inset: 0; z-index: -2; pointer-events: none; }
-.page[data-fundo="atual"]::before { display: none; }
-.page[data-fundo="a"]::before {
-  background: linear-gradient(180deg, #fde4cf 0%, #f9d5d0 28%, #f4e6dc 58%, #f6ead8 100%);
-}
-.page[data-fundo="a"] .sun {
-  top: auto; bottom: 40px; right: 8%; width: 620px; height: 620px;
-  background: radial-gradient(circle, rgba(255, 160, 110, 0.55) 0%, rgba(255, 190, 150, 0.28) 32%, transparent 66%);
-}
-.page[data-fundo="a"] .wave1 { fill: rgba(224, 122, 95, 0.12); }
-.page[data-fundo="a"] .wave2 { fill: rgba(242, 180, 90, 0.12); }
-
-/* B · Mar aberto: céu claro em cima, linha do horizonte, mar ocupando a parte de baixo */
-.page[data-fundo="b"]::before {
-  background: linear-gradient(180deg, #e4f3fb 0%, #d6ecf6 24%, #f4f1e6 24.4%, #b9e0dc 25%, #a6d6d1 48%, #cde7e1 78%, #efe6d2 100%);
-}
-.page[data-fundo="b"] .sun {
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.9) 0%, rgba(255, 245, 225, 0.4) 30%, transparent 66%);
-}
-.page[data-fundo="b"] .sea { height: 170px; }
-.page[data-fundo="b"] .wave1 { fill: rgba(42, 157, 143, 0.16); }
-.page[data-fundo="b"] .wave2 { fill: rgba(255, 255, 255, 0.35); }
-
 /* C · Sombra de coqueiro: areia clara com a sombra das folhas balançando */
-.page[data-fundo="c"]::before {
+/* Sombra de coqueiro (fundo escolhido): fica fixo na tela */
+.page::before { content: ""; position: fixed; inset: 0; z-index: -2; pointer-events: none;
   background: linear-gradient(180deg, #f6f0e3 0%, #f3eadb 50%, #efe2cc 100%);
 }
-.page[data-fundo="c"] .sun { opacity: .7; }
+.page .sun { opacity: .7; }
 .coqueiro { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
 .coqueiro svg { position: absolute; fill: rgba(52, 92, 66, 0.16); stroke: rgba(52, 92, 66, 0.16); filter: blur(2px); }
 .folha1 { top: -40px; right: -10px; width: 620px; transform-origin: 90% 10%; animation: balanca 9s ease-in-out infinite; }
@@ -449,10 +426,71 @@
 
 @media (max-width: 768px) {
   .fundos button { padding: 8px 12px; font-size: 12.5px; }
-  .page[data-fundo="a"] .sun { width: 420px; height: 420px; right: -100px; bottom: 120px; }
   .folha1 { width: 330px; right: -30px; top: -30px; }
   .folha2 { width: 280px; right: -70px; top: 190px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .folha1, .folha2 { animation: none; }
+}
+
+/* ── Quadros em teste ─────────────────────────────────────────────────── */
+
+/* 1 · Cartões soltos: cada dia vira um cartão branco; a semana é só um título */
+.page[data-quadro="x"] .semanas > .card { background: none; border: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; padding: 0; }
+.page[data-quadro="x"] .semHead { padding: 6px 4px 10px; }
+.page[data-quadro="x"] .day {
+  margin-bottom: 10px; padding: 14px 12px; border: none; border-radius: 20px;
+  background: rgba(255, 253, 248, 0.92);
+  box-shadow: 0 1px 2px rgba(29, 54, 64, 0.05), 0 10px 24px -16px rgba(29, 54, 64, 0.25);
+}
+.page[data-quadro="x"] .day .date { border-right: 1px solid var(--line); padding-right: 10px; }
+.page[data-quadro="x"] .dayToday { box-shadow: 0 0 0 2px var(--sea), 0 10px 24px -16px rgba(29, 54, 64, 0.25); }
+
+/* 2 · Linha do tempo: sem caixas, os dias ligados por uma trilha pontilhada */
+.page[data-quadro="y"] .semanas > .card { background: none; border: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; padding: 0; }
+.page[data-quadro="y"] .semHead { padding: 8px 4px 6px; }
+.page[data-quadro="y"] .semHead h2 { font-size: 26px; }
+.page[data-quadro="y"] .day { position: relative; border-top: none; border-radius: 0; padding: 10px 4px 16px; }
+.page[data-quadro="y"] .day::before {
+  content: ""; position: absolute; left: 32px; top: 52px; bottom: -6px;
+  border-left: 2px dotted rgba(42, 157, 143, 0.35);
+}
+.page[data-quadro="y"] .day:last-child::before { display: none; }
+.page[data-quadro="y"] .date b {
+  width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; font-size: 22px;
+  background: rgba(255, 253, 248, 0.9); box-shadow: 0 4px 14px -6px rgba(29, 54, 64, 0.25);
+}
+.page[data-quadro="y"] .dayToday { background: none; }
+.page[data-quadro="y"] .dayToday .date b { background: var(--sea); color: #fff; }
+.page[data-quadro="y"] .item { background: rgba(255, 255, 255, 0.8); }
+
+/* 3 · Caderno: folha de papel com pauta, data num selo redondo */
+.page[data-quadro="z"] .semanas > .card {
+  backdrop-filter: none; -webkit-backdrop-filter: none; border: none; border-radius: 6px 22px 22px 6px;
+  background:
+    linear-gradient(90deg, transparent 0 18px, rgba(224, 122, 95, 0.35) 18px 19.5px, transparent 19.5px),
+    #fffcf4;
+  box-shadow: -3px 0 0 #efe4cf, 0 1px 2px rgba(29, 54, 64, 0.06), 0 16px 32px -18px rgba(29, 54, 64, 0.3);
+  padding-left: 30px;
+}
+.page[data-quadro="z"] .semHead h2 { font-style: italic; }
+.page[data-quadro="z"] .day { border-top: 1px dashed rgba(29, 54, 64, 0.14); border-radius: 0; }
+.page[data-quadro="z"] .date {
+  width: 46px; height: 46px; border-radius: 50%; justify-content: center; padding: 0;
+  border: 1.5px solid rgba(42, 157, 143, 0.35); background: #fff;
+}
+.page[data-quadro="z"] .date b { font-size: 19px; margin-top: 2px; }
+.page[data-quadro="z"] .date span { font-size: 9px; }
+.page[data-quadro="z"] .date small { display: none; }
+.page[data-quadro="z"] .dayToday { background: rgba(42, 157, 143, 0.06); }
+.page[data-quadro="z"] .dayToday .date { background: var(--sea); border-color: var(--sea); }
+.page[data-quadro="z"] .dayToday .date b, .page[data-quadro="z"] .dayToday .date span { color: #fff; }
+.page[data-quadro="z"] .item { background: transparent; }
+
+@media (max-width: 768px) {
+  .page[data-quadro="x"] .day { padding: 12px 8px; }
+  .page[data-quadro="y"] .day::before { left: 24px; top: 50px; }
+  .page[data-quadro="y"] .date b { width: 40px; height: 40px; font-size: 19px; }
+  .page[data-quadro="z"] .semanas > .card { padding-left: 24px; }
+  .page[data-quadro="z"] .date { width: 40px; height: 40px; }
 }
