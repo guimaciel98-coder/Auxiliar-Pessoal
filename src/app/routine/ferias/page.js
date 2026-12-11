@@ -129,7 +129,7 @@ export default function FeriasPage() {
   const [erro, setErro]         = useState(null);
   const [salvando, setSalvando] = useState(false);
   const [falhaSalvar, setFalhaSalvar] = useState(false);
-  const [edit, setEdit]         = useState(null);   // { iso, title, note, items, novo, per }
+  const [edit, setEdit]         = useState(null);   // { iso, note, items, novo, per }
   const [novaPend, setNovaPend] = useState("");
   const [aba, setAba]           = useState("dias");   // celular: "dias" ou "pend"
   const [sel, setSel]           = useState(null);     // dia escolhido na faixa de datas
@@ -196,7 +196,7 @@ export default function FeriasPage() {
     });
   }
 
-  const dia = iso => plano.days[iso] ?? { title: "", note: "", items: [] };
+  const dia = iso => plano.days[iso] ?? { note: "", items: [] };
 
   function alternarItem(iso, id) {
     mudar(p => {
@@ -207,21 +207,21 @@ export default function FeriasPage() {
 
   function abrirDia(iso) {
     const d = dia(iso);
-    setEdit({ iso, title: d.title ?? "", note: d.note ?? "", items: d.items.map(i => ({ ...i })), novo: "", per: "manhã" });
+    setEdit({ iso, note: d.note ?? "", items: d.items.map(i => ({ ...i })), novo: "", per: "manhã" });
   }
   function addItemEdit() {
     if (!edit.novo.trim()) return;
     setEdit(e => ({ ...e, items: [...e.items, { id: uid(), p: e.per, t: e.novo.trim(), done: false }], novo: "" }));
   }
   function salvarDia() {
-    const { iso, title, note, items } = edit;
+    const { iso, note, items } = edit;
     // O que ficou digitado no campo "nova atividade" também entra
     const todosItens = edit.novo.trim() ? [...items, { id: uid(), p: edit.per, t: edit.novo.trim(), done: false }] : items;
     const limpos = todosItens.filter(i => i.t.trim());
     mudar(p => {
       const days = { ...p.days };
-      if (!title.trim() && !note.trim() && limpos.length === 0) delete days[iso];
-      else days[iso] = { title: title.trim(), note: note.trim(), items: limpos };
+      if (!note.trim() && limpos.length === 0) delete days[iso];
+      else days[iso] = { note: note.trim(), items: limpos };
       return { ...p, days };
     });
     setEdit(null);
@@ -240,7 +240,7 @@ export default function FeriasPage() {
   const todos  = Object.values(plano.days).flatMap(d => d.items);
   const feitos = todos.filter(i => i.done).length;
   const pct    = todos.length ? Math.round((feitos / todos.length) * 100) : 0;
-  const temPlano = iso => (plano.days[iso]?.items?.length ?? 0) > 0 || !!plano.days[iso]?.title;
+  const temPlano = iso => (plano.days[iso]?.items?.length ?? 0) > 0;
   const planejados  = DIAS.filter(temPlano).length;
   const pendAbertas = plano.pend.filter(x => !x.done).length;
 
@@ -299,10 +299,6 @@ export default function FeriasPage() {
               </div>
               <button type="button" className={fe.close} onClick={() => setEdit(null)} title="Fechar">✕</button>
             </div>
-
-            <label className={fe.lbl}>Tema do dia</label>
-            <input value={edit.title} className={fe.input} placeholder="Praia, ceia em família, dia de não fazer nada…"
-              onChange={e => setEdit(p => ({ ...p, title: e.target.value }))} />
 
             <label className={fe.lbl}>Atividades</label>
             <div className={fe.editList}>
@@ -434,7 +430,7 @@ export default function FeriasPage() {
                       const evs = evDoDia(iso);
                       const passado = iso < hoje;
                       const fds = d.getDay() === 0 || d.getDay() === 6;
-                      const vazio = !info.title && info.items.length === 0 && evs.length === 0 && !ESPECIAIS[iso];
+                      const vazio = info.items.length === 0 && evs.length === 0 && !ESPECIAIS[iso];
                       return (
                         <div key={iso} id={`d-${iso}`} className={`${fe.day} ${passado ? fe.dayPast : ""} ${iso === hoje ? fe.dayToday : ""} ${fds ? fe.dayFds : ""}`}>
                           <div className={`${fe.date} ${ESPECIAIS[iso] ? fe.dateEsp : ""}`}>
@@ -443,9 +439,8 @@ export default function FeriasPage() {
                             {(d.getDate() === 1 || iso === INICIO) && <small>{MES_ABR[d.getMonth()]}</small>}
                           </div>
                           <button type="button" className={fe.body} onClick={() => abrirDia(iso)} title="Planejar o dia">
-                            {(info.title || ESPECIAIS[iso]) && (
+                            {ESPECIAIS[iso] && (
                               <span className={fe.headline}>
-                                {info.title && <b>{info.title}</b>}
                                 {ESPECIAIS[iso] && <span className={fe.especial}>{ESPECIAIS[iso]}</span>}
                               </span>
                             )}
