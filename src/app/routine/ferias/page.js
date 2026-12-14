@@ -32,6 +32,19 @@ const ESPECIAIS = {
   "2027-01-01": "Ano Novo",
 };
 
+// Viagens e bate-voltas (faixa colorida no calendário)
+const VIAGENS = [
+  { de: "2027-01-07", ate: "2027-01-10", nome: "Viagem Litoral Norte", cor: "#2a9d8f", url: "https://claude.ai/artifact/T4PHV8PFkowfM8v5JZUEsj" },
+  { de: "2027-01-13", ate: "2027-01-13", nome: "Bate-volta Paranapiacaba", cor: "#c08a52" },
+  { de: "2027-01-15", ate: "2027-01-15", nome: "Bate-volta Atibaia", cor: "#c08a52" },
+];
+const viagemDe = iso => VIAGENS.find(v => iso >= v.de && iso <= v.ate);
+const SEM_CAL = ["Seg","Ter","Qua","Qui","Sex","Sáb","Dom"];
+function fmtCurto(a, b) {
+  const x = isoToDate(a), y = isoToDate(b);
+  return a === b ? `${x.getDate()} ${MES_ABR[x.getMonth()]}` : `${x.getDate()} a ${y.getDate()} ${MES_ABR[y.getMonth()]}`;
+}
+
 // Frases leves (uma por dia, sempre a mesma no mesmo dia)
 const FRASES = [
   "Nada aqui é urgente.",
@@ -75,6 +88,15 @@ function semanas() {
       : `${a.getDate()} ${MES_ABR[a.getMonth()]} – ${b.getDate()} ${MES_ABR[b.getMonth()]}`;
     return { ...g, nome: `Semana ${i + 1}`, faixa };
   });
+}
+
+// Semanas completas (segunda a domingo) para a grade do calendário
+function gradeCalendario() {
+  const ini = isoToDate(INICIO), fim = isoToDate(FIM);
+  let d = addDays(ini, -((ini.getDay() + 6) % 7));
+  const out = [];
+  while (d <= fim || (d.getDay() + 6) % 7 !== 0) { out.push(toISO(d)); d = addDays(d, 1); }
+  return out;
 }
 
 const VAZIO = { v: 2, days: {}, pend: [] };
@@ -131,7 +153,7 @@ export default function FeriasPage() {
   const [falhaSalvar, setFalhaSalvar] = useState(false);
   const [edit, setEdit]         = useState(null);   // { iso, note, items, novo, per }
   const [novaPend, setNovaPend] = useState("");
-  const [aba, setAba]           = useState("dias");   // celular: "dias" ou "pend"
+  const [aba, setAba]           = useState("dias");   // "dias" (lista), "cal" (calendário) ou "pend" (celular)
   const [sel, setSel]           = useState(null);     // dia escolhido na faixa de datas
   const stripRef = useRef(null);
 
@@ -265,6 +287,17 @@ export default function FeriasPage() {
     strip.scrollTo({ left: el.offsetLeft - strip.clientWidth / 2 + el.clientWidth / 2, behavior: sel ? "smooth" : "auto" });
   }, [diaSel, loading, aba, sel, hojeLocal]);
 
+  const itensDoDia = iso => PERIODOS.flatMap(per => dia(iso).items.filter(i => i.p === per)).map(i => (
+    <span key={i.id} role="checkbox" aria-checked={i.done} tabIndex={0}
+      className={`${fe.item} ${i.done ? fe.itemDone : ""}`} style={{ "--c": PER[i.p].color }}
+      onClick={e => { e.stopPropagation(); alternarItem(iso, i.id); }}
+      onKeyDown={e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); e.stopPropagation(); alternarItem(iso, i.id); } }}
+      title={`${PER[i.p].label} · clique para marcar como feito`}>
+      <i>{i.done ? "✓" : ""}</i>{i.t}
+    </span>
+  ));
+  const grade = useMemo(gradeCalendario, []);
+
   function irPara(iso) {
     setSel(iso);
     document.getElementById(`d-${iso}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -382,6 +415,7 @@ export default function FeriasPage() {
           <div className={fe.mBar}>
             <div className={fe.seg}>
               <button type="button" className={aba === "dias" ? fe.segOn : ""} onClick={() => setAba("dias")}>Dias</button>
+              <button type="button" className={aba === "cal" ? fe.segOn : ""} onClick={() => setAba("cal")}>Calendário</button>
               <button type="button" className={aba === "pend" ? fe.segOn : ""} onClick={() => setAba("pend")}>
                 Pendências{pendAbertas > 0 && <i>{pendAbertas}</i>}
               </button>
@@ -414,6 +448,76 @@ export default function FeriasPage() {
 
         {!loading && !erro && (
           <div className={fe.layout} data-aba={aba}>
+            <div className={fe.colMain}>
+            <div className={fe.vista}>
+              <button type="button" className={aba !== "cal" ? fe.vistaOn : ""} onClick={() => setAba("dias")}>Lista</button>
+              <button type="button" className={aba === "cal" ? fe.vistaOn : ""} onClick={() => setAba("cal")}>Calendário</button>
+            </div>
+
+            {aba === "cal" && (
+              <section className={`${fe.card} ${fe.cal}`}>
+                <div className={fe.calHead}>
+                  <h2 className={serif.className}>Dezembro e janeiro</h2>
+                  <span>toque num dia</span>
+                </div>
+                <div className={fe.calGrid}>
+                  {SEM_CAL.map(w => <span key={w} className={fe.calWd}>{w}</span>)}
+                  {grade.map(iso => {
+                    const d = isoToDate(iso);
+                    if (iso < INICIO || iso > FIM) return <span key={iso} className={fe.calOut}>{d.getDate()}</span>;
+                    const v = viagemDe(iso);
+                    const its = dia(iso).items;
+                    const pers = PERIODOS.filter(p => its.some(i => i.p === p));
+                    const tudoFeito = its.length > 0 && its.every(i => i.done);
+                    const dow = (d.getDay() + 6) % 7;
+                    return (
+                      <button key={iso} type="button" onClick={() => setSel(iso)}
+                        className={`${fe.calCell} ${iso === diaSel ? fe.calSel : ""} ${iso === hoje ? fe.calHoje : ""} ${iso < hoje ? fe.calPast : ""} ${ESPECIAIS[iso] ? fe.calEsp : ""}`}
+                        title={`${fmtLongo(iso)}${ESPECIAIS[iso] ? " · " + ESPECIAIS[iso] : ""}${v ? " · " + v.nome : ""}`}>
+                        <b className={serif.className}>{d.getDate()}{(d.getDate() === 1 || iso === INICIO) && <small>{MES_ABR[d.getMonth()]}</small>}</b>
+                        <span className={fe.calDots}>{tudoFeito ? <em>✓</em> : pers.map(p => <i key={p} style={{ background: PER[p].color }} />)}</span>
+                        <span className={fe.calTxt}>{its.slice(0, 2).map(i => <span key={i.id}>{i.t}</span>)}</span>
+                        {v && <span className={fe.calBand} style={{ background: v.cor }}
+                          data-ini={iso === v.de || dow === 0 ? "1" : undefined} data-fim={iso === v.ate || dow === 6 ? "1" : undefined} />}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className={fe.calLeg}>
+                  {VIAGENS.map(v => (
+                    <span key={v.de}><i style={{ background: v.cor }} />{v.nome} · {fmtCurto(v.de, v.ate)}
+                      {v.url && <a href={v.url} target="_blank" rel="noopener noreferrer">ver roteiro ↗</a>}</span>
+                  ))}
+                </div>
+
+                {(() => {
+                  const iso = diaSel, info = dia(iso), evs = evDoDia(iso), v = viagemDe(iso);
+                  return (
+                    <div className={fe.calDia}>
+                      <div className={fe.calDiaTop}>
+                        <h3 className={serif.className}>{fmtLongo(iso)}</h3>
+                        <button type="button" className={fe.btnSoft} onClick={() => abrirDia(iso)}>Editar</button>
+                      </div>
+                      {(ESPECIAIS[iso] || v) && (
+                        <span className={fe.headline}>
+                          {ESPECIAIS[iso] && <span className={fe.especial}>{ESPECIAIS[iso]}</span>}
+                          {v && <span className={fe.viagemTag} style={{ "--v": v.cor }}>{v.nome}</span>}
+                        </span>
+                      )}
+                      {(info.items.length > 0 || evs.length > 0) ? (
+                        <span className={fe.items}>
+                          {evs.map(e => <span key={`e${e.sheetRow}`} className={fe.evento}>{e.horario ? `${e.horario} · ` : ""}{e.activity}</span>)}
+                          {itensDoDia(iso)}
+                        </span>
+                      ) : <span className={fe.livre}>livre</span>}
+                      {info.note && <span className={fe.note}>{info.note}</span>}
+                    </div>
+                  );
+                })()}
+              </section>
+            )}
+
+            {aba !== "cal" && (
             <div className={fe.semanas}>
               {grupos.map(g => {
                 const nItens = g.dias.reduce((s, iso) => s + (plano.days[iso]?.items?.length ?? 0), 0);
@@ -430,7 +534,7 @@ export default function FeriasPage() {
                       const evs = evDoDia(iso);
                       const passado = iso < hoje;
                       const fds = d.getDay() === 0 || d.getDay() === 6;
-                      const vazio = info.items.length === 0 && evs.length === 0 && !ESPECIAIS[iso];
+                      const vazio = info.items.length === 0 && evs.length === 0 && !ESPECIAIS[iso] && !viagemDe(iso);
                       return (
                         <div key={iso} id={`d-${iso}`} className={`${fe.day} ${passado ? fe.dayPast : ""} ${iso === hoje ? fe.dayToday : ""} ${fds ? fe.dayFds : ""}`}>
                           <div className={`${fe.date} ${ESPECIAIS[iso] ? fe.dateEsp : ""}`}>
@@ -439,9 +543,10 @@ export default function FeriasPage() {
                             {(d.getDate() === 1 || iso === INICIO) && <small>{MES_ABR[d.getMonth()]}</small>}
                           </div>
                           <button type="button" className={fe.body} onClick={() => abrirDia(iso)} title="Planejar o dia">
-                            {ESPECIAIS[iso] && (
+                            {(ESPECIAIS[iso] || viagemDe(iso)) && (
                               <span className={fe.headline}>
                                 {ESPECIAIS[iso] && <span className={fe.especial}>{ESPECIAIS[iso]}</span>}
+                                {viagemDe(iso) && <span className={fe.viagemTag} style={{ "--v": viagemDe(iso).cor }}>{viagemDe(iso).nome}</span>}
                               </span>
                             )}
                             {(info.items.length > 0 || evs.length > 0) && (
@@ -470,6 +575,8 @@ export default function FeriasPage() {
                   </section>
                 );
               })}
+            </div>
+            )}
             </div>
 
             {/* Lateral */}
