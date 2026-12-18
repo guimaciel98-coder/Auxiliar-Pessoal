@@ -11,7 +11,7 @@ import fe from "./Ferias.module.css";
 const serif = Fraunces({ subsets: ["latin"], weight: ["400", "500", "600"], style: ["normal", "italic"], display: "swap", variable: "--font-serif" });
 
 // ── Período ──────────────────────────────────────────────────────────────────
-const INICIO = "2026-12-19";
+const INICIO = "2026-12-18";
 const FIM    = "2027-01-18";
 
 const DAY_ABR = ["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"];
@@ -301,6 +301,79 @@ export default function FeriasPage() {
   ));
   const grade = useMemo(gradeCalendario, []);
 
+  // ── Arrastar pendência para um dia ─────────────────────────────────────────
+  const [arr, setArr]     = useState(null);   // { id, text, x, y, alvo }
+  const [aviso, setAviso] = useState(null);   // { iso, itemId, pend, idx }
+  const arrRef = useRef(null);
+  const avisoTimer = useRef(null);
+  const arrastando = arr !== null;
+
+  function mostrarAviso(a) {
+    setAviso(a);
+    if (avisoTimer.current) clearTimeout(avisoTimer.current);
+    if (a) avisoTimer.current = setTimeout(() => setAviso(null), 7000);
+  }
+  function iniciarArrasto(e, x) {
+    if (x.done) return;
+    e.preventDefault();
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    const st = { id: x.id, text: x.text, x: e.clientX, y: e.clientY, alvo: null };
+    arrRef.current = st; setArr(st);
+  }
+  function moverParaDia(id, iso) {
+    const idx = plano.pend.findIndex(x => x.id === id); if (idx < 0) return;
+    const pend = plano.pend[idx], itemId = uid();
+    mudar(p => {
+      const d = p.days[iso] ?? { note: "", items: [] };
+      return { ...p, pend: p.pend.filter(x => x.id !== id), days: { ...p.days, [iso]: { ...d, items: [...d.items, { id: itemId, p: "tarde", t: pend.text, done: false }] } } };
+    });
+    mostrarAviso({ iso, itemId, pend, idx });
+  }
+  function periodoDoAviso(per) {
+    const { iso, itemId } = aviso;
+    mudar(p => {
+      const d = p.days[iso]; if (!d) return p;
+      return { ...p, days: { ...p.days, [iso]: { ...d, items: d.items.map(i => i.id === itemId ? { ...i, p: per } : i) } } };
+    });
+    mostrarAviso(aviso);
+  }
+  function desfazerAviso() {
+    const { iso, itemId, pend, idx } = aviso;
+    mudar(p => {
+      const days = { ...p.days }, d = days[iso];
+      if (d) {
+        const items = d.items.filter(i => i.id !== itemId);
+        if (!items.length && !d.note) delete days[iso]; else days[iso] = { ...d, items };
+      }
+      const lista = p.pend.some(x => x.id === pend.id) ? p.pend : [...p.pend.slice(0, idx), pend, ...p.pend.slice(idx)];
+      return { ...p, days, pend: lista };
+    });
+    mostrarAviso(null);
+  }
+  useEffect(() => {
+    if (!arrastando) return;
+    const mover = ev => {
+      const el = document.elementFromPoint(ev.clientX, ev.clientY);
+      const alvo = el?.closest?.("[data-drop-iso]")?.getAttribute("data-drop-iso") ?? null;
+      const st = { ...arrRef.current, x: ev.clientX, y: ev.clientY, alvo };
+      arrRef.current = st; setArr(st);
+    };
+    const soltar = () => {
+      const st = arrRef.current; arrRef.current = null; setArr(null);
+      if (st?.alvo) moverParaDia(st.id, st.alvo);
+    };
+    const cancelar = () => { arrRef.current = null; setArr(null); };
+    window.addEventListener("pointermove", mover);
+    window.addEventListener("pointerup", soltar);
+    window.addEventListener("pointercancel", cancelar);
+    return () => {
+      window.removeEventListener("pointermove", mover);
+      window.removeEventListener("pointerup", soltar);
+      window.removeEventListener("pointercancel", cancelar);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [arrastando]);
+
   function irPara(iso) {
     setSel(iso);
     document.getElementById(`d-${iso}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -383,13 +456,51 @@ export default function FeriasPage() {
         </div>
       )}
 
-      <main className={fe.content}>
+      {/* Arrastando: pendência segue o dedo e aparece um calendário para soltar */}
+      {arr && (
+        <>
+          <div className={fe.ghost} style={{ left: arr.x, top: arr.y }}>{arr.text}</div>
+          <div className={fe.dropPanel}>
+            <div className={fe.dropHead}>{arr.alvo ? `Soltar em ${fmtLongo(arr.alvo)}` : "Solte num dia"}</div>
+            <div className={fe.dropGrid}>
+              {SEM_CAL.map(w => <span key={w} className={fe.dropWd}>{w}</span>)}
+              {grade.map(iso => {
+                if (iso < INICIO || iso > FIM) return <span key={iso} />;
+                const d = isoToDate(iso), v = viagemDe(iso);
+                return (
+                  <div key={iso} data-drop-iso={iso}
+                    className={`${fe.dropCell} ${TRABALHO.has(iso) ? fe.dropTrab : ""} ${ESPECIAIS[iso] ? fe.dropEsp : ""} ${iso === hoje ? fe.dropHoje : ""} ${arr.alvo === iso ? fe.dropOn : ""}`}
+                    style={v ? { boxShadow: `inset 0 -4px 0 ${v.cor}` } : undefined}>
+                    {d.getDate()}{(d.getDate() === 1 || iso === INICIO) && <small>{MES_ABR[d.getMonth()]}</small>}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Depois de soltar: escolher o período ou desfazer */}
+      {aviso && !arr && (
+        <div className={fe.aviso} role="status">
+          <p>“{aviso.pend.text}” foi para <b>{DAY_ABR[isoToDate(aviso.iso).getDay()]} {isoToDate(aviso.iso).getDate()}/{isoToDate(aviso.iso).getMonth() + 1}</b></p>
+          <div className={fe.avisoBtns}>
+            {PERIODOS.map(per => {
+              const atual = plano.days[aviso.iso]?.items.find(i => i.id === aviso.itemId)?.p;
+              return <button key={per} type="button" className={atual === per ? fe.avisoOn : ""} onClick={() => periodoDoAviso(per)}>{PER[per].label}</button>;
+            })}
+            <button type="button" className={fe.desfazer} onClick={desfazerAviso}>Desfazer</button>
+          </div>
+        </div>
+      )}
+
+      <main className={fe.content} data-arrastando={arr ? "1" : undefined}>
         <Link href="/" className={fe.back}>← Hub</Link>
 
         {/* Abertura */}
         <header className={fe.hero}>
           <div className={fe.heroLeft}>
-            <span className={fe.pill}><i />Modo férias · 19 dez → 18 jan</span>
+            <span className={fe.pill}><i />Modo férias · 18 dez → 18 jan</span>
             <h1 className={`${fe.heroNum} ${serif.className}`}>
               {hero.num}<small>{hero.unid}</small>
             </h1>
@@ -475,8 +586,8 @@ export default function FeriasPage() {
                     const tudoFeito = its.length > 0 && its.every(i => i.done);
                     const dow = (d.getDay() + 6) % 7;
                     return (
-                      <button key={iso} type="button" onClick={() => setSel(iso)}
-                        className={`${fe.calCell} ${iso === diaSel ? fe.calSel : ""} ${iso === hoje ? fe.calHoje : ""} ${iso < hoje ? fe.calPast : ""} ${ESPECIAIS[iso] ? fe.calEsp : ""} ${TRABALHO.has(iso) ? fe.calTrab : ""}`}
+                      <button key={iso} type="button" onClick={() => setSel(iso)} data-drop-iso={iso}
+                        className={`${arr?.alvo === iso ? fe.alvo : ""} ${fe.calCell} ${iso === diaSel ? fe.calSel : ""} ${iso === hoje ? fe.calHoje : ""} ${iso < hoje ? fe.calPast : ""} ${ESPECIAIS[iso] ? fe.calEsp : ""} ${TRABALHO.has(iso) ? fe.calTrab : ""}`}
                         title={`${fmtLongo(iso)}${ESPECIAIS[iso] ? " · " + ESPECIAIS[iso] : ""}${TRABALHO.has(iso) ? " · Trabalho" : ""}${v ? " · " + v.nome : ""}`}>
                         <b className={serif.className}>{d.getDate()}{(d.getDate() === 1 || iso === INICIO) && <small>{MES_ABR[d.getMonth()]}</small>}</b>
                         <span className={fe.calDots}>{tudoFeito ? <em>✓</em> : pers.map(p => <i key={p} style={{ background: PER[p].color }} />)}</span>
@@ -543,7 +654,7 @@ export default function FeriasPage() {
                       const fds = d.getDay() === 0 || d.getDay() === 6;
                       const vazio = info.items.length === 0 && evs.length === 0 && !ESPECIAIS[iso] && !viagemDe(iso) && !TRABALHO.has(iso);
                       return (
-                        <div key={iso} id={`d-${iso}`} className={`${fe.day} ${passado ? fe.dayPast : ""} ${iso === hoje ? fe.dayToday : ""} ${fds ? fe.dayFds : ""}`}>
+                        <div key={iso} id={`d-${iso}`} data-drop-iso={iso} className={`${arr?.alvo === iso ? fe.alvo : ""} ${fe.day} ${passado ? fe.dayPast : ""} ${iso === hoje ? fe.dayToday : ""} ${fds ? fe.dayFds : ""}`}>
                           <div className={`${fe.date} ${ESPECIAIS[iso] ? fe.dateEsp : ""} ${TRABALHO.has(iso) ? fe.dateTrab : ""}`}>
                             <span>{DAY_ABR[d.getDay()]}</span>
                             <b className={serif.className}>{d.getDate()}</b>
@@ -599,10 +710,13 @@ export default function FeriasPage() {
 
               <div className={`${fe.card} ${fe.pendCard}`}>
                 <div className={`${fe.sideTitle} ${serif.className}`}>Pendências</div>
+                <p className={fe.dica}>Segure o ⠿ e arraste para um dia.</p>
                 <div className={fe.pendList}>
                   {plano.pend.length === 0 && <p className={fe.vazioTxt}>Reservas, compras, malas… anote aqui e esqueça.</p>}
                   {[...plano.pend].sort((a, b) => a.done - b.done).map(x => (
                     <div key={x.id} className={`${fe.pend} ${x.done ? fe.pendDone : ""}`}>
+                      <button type="button" className={fe.grip} onPointerDown={e => iniciarArrasto(e, x)}
+                        aria-label="Arrastar para um dia" title="Arraste para um dia">⠿</button>
                       <button type="button" className={fe.check} onClick={() => alternarPend(x.id)} aria-label={x.done ? "Desmarcar" : "Marcar como feita"}>{x.done ? "✓" : ""}</button>
                       <span>{x.text}</span>
                       <button type="button" className={fe.del} onClick={() => removerPend(x.id)} title="Remover">✕</button>

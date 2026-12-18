@@ -193,9 +193,54 @@
 
 .sideTitle { font-size: 20px; font-weight: 500; color: var(--ink); margin-bottom: 8px; }
 .pendList { display: flex; flex-direction: column; }
-.pend { display: grid; grid-template-columns: 22px minmax(0, 1fr) 24px; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 14px; color: var(--ink); }
+.pend { display: grid; grid-template-columns: 20px 22px minmax(0, 1fr) 24px; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 14px; color: var(--ink); }
 .pend:last-child { border-bottom: none; }
 .pendDone span { color: var(--faint); text-decoration: line-through; }
+.grip {
+  width: 20px; height: 30px; display: grid; place-items: center; padding: 0; border: none; background: none;
+  color: var(--faint); font-size: 17px; line-height: 1; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none;
+}
+.grip:active { cursor: grabbing; color: var(--sea); }
+.pendDone .grip { visibility: hidden; }
+.dica { margin: 2px 0 6px; font-size: 12.5px; color: var(--faint); }
+.content[data-arrastando] { user-select: none; -webkit-user-select: none; }
+.alvo { box-shadow: 0 0 0 3px var(--sea) !important; }
+.ghost {
+  position: fixed; z-index: 700; pointer-events: none; transform: translate(-50%, -140%);
+  max-width: 240px; padding: 8px 12px; border-radius: 12px; background: var(--ink); color: #fff;
+  font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  box-shadow: 0 12px 26px -8px rgba(29, 54, 64, 0.5);
+}
+.dropPanel {
+  position: fixed; z-index: 600; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+  width: min(420px, calc(100vw - 20px)); padding: 12px; border-radius: 22px;
+  background: rgba(255, 253, 248, 0.97); border: 1px solid var(--line); box-shadow: 0 24px 60px -14px rgba(29, 54, 64, 0.5);
+}
+.dropHead { font-size: 13px; font-weight: 700; color: var(--muted); text-align: center; margin-bottom: 8px; min-height: 18px; }
+.dropGrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.dropWd { text-align: center; font-size: 10px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--faint); }
+.dropCell {
+  height: 42px; border-radius: 10px; background: rgba(29, 54, 64, 0.05); color: var(--ink);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1;
+  font-family: var(--font-serif), serif; font-size: 17px; transition: transform .1s, background .1s;
+}
+.dropCell small { font-family: "Nunito Sans", system-ui, sans-serif; font-size: 8.5px; font-weight: 700; text-transform: uppercase; color: var(--sea); margin-top: 2px; }
+.dropTrab { color: var(--trab); background: rgba(214, 69, 69, 0.09); }
+.dropEsp { color: var(--feriado); background: rgba(142, 90, 200, 0.1); }
+.dropHoje { outline: 2px solid var(--sea); outline-offset: -2px; }
+.dropOn { background: var(--ink) !important; color: #fff !important; transform: scale(1.1); }
+.dropOn small { color: #8fe0d4; }
+.aviso {
+  position: fixed; z-index: 550; left: 50%; transform: translateX(-50%); bottom: 24px;
+  width: min(440px, calc(100vw - 24px)); padding: 12px 14px; border-radius: 18px;
+  background: var(--ink); color: #fff; display: flex; flex-direction: column; gap: 10px;
+  box-shadow: 0 18px 40px -12px rgba(29, 54, 64, 0.55);
+}
+.aviso p { margin: 0; font-size: 14px; line-height: 1.35; }
+.avisoBtns { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.avisoBtns button { height: 32px; padding: 0 12px; border-radius: 99px; border: 1px solid rgba(255, 255, 255, 0.28); background: none; color: #fff; font-size: 13px; font-weight: 600; font-family: inherit; cursor: pointer; }
+.avisoBtns .avisoOn { background: #fff; color: var(--ink); border-color: #fff; }
+.avisoBtns .desfazer { margin-left: auto; border: none; color: #8fe0d4; }
 .check {
   width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 900; color: #fff;
   border: 1.5px solid rgba(29, 54, 64, 0.25);
@@ -452,8 +497,10 @@
 
   /* Pendências: linhas altas, fáceis de tocar */
   .sideTitle { font-size: 22px; margin: 2px 4px 6px; }
-  .pend { grid-template-columns: 28px minmax(0, 1fr) 36px; min-height: 52px; font-size: 15px; padding: 8px 4px; }
+  .pend { grid-template-columns: 30px 28px minmax(0, 1fr) 36px; min-height: 52px; font-size: 15px; padding: 8px 4px; }
   .check { width: 26px; height: 26px; font-size: 13px; }
+  .grip { width: 30px; height: 40px; font-size: 20px; }
+  .aviso { bottom: calc(96px + env(safe-area-inset-bottom)); }
   .del { width: 36px; height: 36px; font-size: 13px; }
 
   /* Campos com 16px: o iPhone não dá zoom ao tocar */
