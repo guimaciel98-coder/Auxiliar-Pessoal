@@ -292,10 +292,12 @@ export default function FeriasPage() {
 
   const itensDoDia = iso => PERIODOS.flatMap(per => dia(iso).items.filter(i => i.p === per)).map(i => (
     <span key={i.id} role="checkbox" aria-checked={i.done} tabIndex={0}
-      className={`${fe.item} ${i.done ? fe.itemDone : ""}`} style={{ "--c": PER[i.p].color }}
-      onClick={e => { e.stopPropagation(); alternarItem(iso, i.id); }}
+      className={`${fe.item} ${i.done ? fe.itemDone : ""} ${arr?.kind === "item" && arr.id === i.id ? fe.itemArrastando : ""}`} style={{ "--c": PER[i.p].color }}
+      onPointerDown={e => pressionarItem(e, iso, i)}
+      onContextMenu={e => e.preventDefault()}
+      onClick={e => { e.stopPropagation(); if (ignorarClique.current) { ignorarClique.current = false; return; } alternarItem(iso, i.id); }}
       onKeyDown={e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); e.stopPropagation(); alternarItem(iso, i.id); } }}
-      title={`${PER[i.p].label} · clique para marcar como feito`}>
+      title={`${PER[i.p].label} · toque para marcar · segure e arraste para outro dia`}>
       <i>{i.done ? "✓" : ""}</i>{i.t}
     </span>
   ));
@@ -306,6 +308,7 @@ export default function FeriasPage() {
   const [aviso, setAviso] = useState(null);   // { iso, itemId, pend, idx }
   const arrRef = useRef(null);
   const avisoTimer = useRef(null);
+  const ignorarClique = useRef(false);
   const arrastando = arr !== null;
 
   function mostrarAviso(a) {
@@ -317,8 +320,50 @@ export default function FeriasPage() {
     if (x.done) return;
     e.preventDefault();
     e.currentTarget.setPointerCapture?.(e.pointerId);
-    const st = { id: x.id, text: x.text, x: e.clientX, y: e.clientY, alvo: null };
+    const st = { kind: "pend", id: x.id, text: x.text, x: e.clientX, y: e.clientY, alvo: null };
     arrRef.current = st; setArr(st);
+  }
+  // Atividade: no celular segura ~0,4 s para começar; no mouse basta arrastar
+  function pressionarItem(e, iso, item) {
+    if (e.button > 0 || arrRef.current) return;
+    const ini = { x: e.clientX, y: e.clientY, mouse: e.pointerType === "mouse" };
+    let timer = null;
+    const limpar = () => {
+      clearTimeout(timer);
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", limpar);
+      window.removeEventListener("pointercancel", limpar);
+    };
+    const comecar = (x, y) => {
+      limpar();
+      ignorarClique.current = true;
+      const st = { kind: "item", id: item.id, from: iso, text: item.t, x, y, alvo: null };
+      arrRef.current = st; setArr(st);
+    };
+    function onMove(ev) {
+      const dist = Math.hypot(ev.clientX - ini.x, ev.clientY - ini.y);
+      if (ini.mouse) { if (dist > 6) comecar(ev.clientX, ev.clientY); }
+      else if (dist > 10) limpar();
+    }
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", limpar);
+    window.addEventListener("pointercancel", limpar);
+    if (!ini.mouse) timer = setTimeout(() => { navigator.vibrate?.(15); comecar(ini.x, ini.y); }, 420);
+  }
+  function moverItem(id, from, to) {
+    if (from === to) return;
+    const origem = plano.days[from]; const idx = origem?.items.findIndex(i => i.id === id) ?? -1;
+    if (idx < 0) return;
+    const item = origem.items[idx];
+    mudar(p => {
+      const days = { ...p.days }, a = days[from]; if (!a) return p;
+      const items = a.items.filter(i => i.id !== id);
+      if (!items.length && !a.note) delete days[from]; else days[from] = { ...a, items };
+      const b = days[to] ?? { note: "", items: [] };
+      days[to] = { ...b, items: [...b.items, item] };
+      return { ...p, days };
+    });
+    mostrarAviso({ kind: "item", iso: to, itemId: id, from, idx, text: item.t });
   }
   function moverParaDia(id, iso) {
     const idx = plano.pend.findIndex(x => x.id === id); if (idx < 0) return;
@@ -327,7 +372,7 @@ export default function FeriasPage() {
       const d = p.days[iso] ?? { note: "", items: [] };
       return { ...p, pend: p.pend.filter(x => x.id !== id), days: { ...p.days, [iso]: { ...d, items: [...d.items, { id: itemId, p: "tarde", t: pend.text, done: false }] } } };
     });
-    mostrarAviso({ iso, itemId, pend, idx });
+    mostrarAviso({ kind: "pend", iso, itemId, pend, idx, text: pend.text });
   }
   function periodoDoAviso(per) {
     const { iso, itemId } = aviso;
@@ -339,6 +384,20 @@ export default function FeriasPage() {
   }
   function desfazerAviso() {
     const { iso, itemId, pend, idx } = aviso;
+    if (aviso.kind === "item") {
+      const { from } = aviso;
+      mudar(p => {
+        const days = { ...p.days }, b = days[iso]; if (!b) return p;
+        const item = b.items.find(i => i.id === itemId); if (!item) return p;
+        const resto = b.items.filter(i => i.id !== itemId);
+        if (!resto.length && !b.note) delete days[iso]; else days[iso] = { ...b, items: resto };
+        const a = days[from] ?? { note: "", items: [] };
+        days[from] = { ...a, items: [...a.items.slice(0, idx), item, ...a.items.slice(idx)] };
+        return { ...p, days };
+      });
+      mostrarAviso(null);
+      return;
+    }
     mudar(p => {
       const days = { ...p.days }, d = days[iso];
       if (d) {
@@ -360,9 +419,13 @@ export default function FeriasPage() {
     };
     const soltar = () => {
       const st = arrRef.current; arrRef.current = null; setArr(null);
-      if (st?.alvo) moverParaDia(st.id, st.alvo);
+      setTimeout(() => { ignorarClique.current = false; }, 400);
+      if (!st?.alvo) return;
+      if (st.kind === "item") moverItem(st.id, st.from, st.alvo); else moverParaDia(st.id, st.alvo);
     };
-    const cancelar = () => { arrRef.current = null; setArr(null); };
+    const cancelar = () => { arrRef.current = null; setArr(null); setTimeout(() => { ignorarClique.current = false; }, 400); };
+    const travarRolagem = ev => ev.preventDefault();
+    window.addEventListener("touchmove", travarRolagem, { passive: false });
     window.addEventListener("pointermove", mover);
     window.addEventListener("pointerup", soltar);
     window.addEventListener("pointercancel", cancelar);
@@ -370,6 +433,7 @@ export default function FeriasPage() {
       window.removeEventListener("pointermove", mover);
       window.removeEventListener("pointerup", soltar);
       window.removeEventListener("pointercancel", cancelar);
+      window.removeEventListener("touchmove", travarRolagem);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [arrastando]);
@@ -483,7 +547,7 @@ export default function FeriasPage() {
       {/* Depois de soltar: escolher o período ou desfazer */}
       {aviso && !arr && (
         <div className={fe.aviso} role="status">
-          <p>“{aviso.pend.text}” foi para <b>{DAY_ABR[isoToDate(aviso.iso).getDay()]} {isoToDate(aviso.iso).getDate()}/{isoToDate(aviso.iso).getMonth() + 1}</b></p>
+          <p>“{aviso.text}” foi para <b>{DAY_ABR[isoToDate(aviso.iso).getDay()]} {isoToDate(aviso.iso).getDate()}/{isoToDate(aviso.iso).getMonth() + 1}</b></p>
           <div className={fe.avisoBtns}>
             {PERIODOS.map(per => {
               const atual = plano.days[aviso.iso]?.items.find(i => i.id === aviso.itemId)?.p;
@@ -573,7 +637,7 @@ export default function FeriasPage() {
               <section className={`${fe.card} ${fe.cal}`}>
                 <div className={fe.calHead}>
                   <h2 className={serif.className}>Dezembro e janeiro</h2>
-                  <span>toque num dia</span>
+                  <span>segure uma atividade para mudar de dia</span>
                 </div>
                 <div className={fe.calGrid}>
                   {SEM_CAL.map(w => <span key={w} className={fe.calWd}>{w}</span>)}
@@ -673,15 +737,7 @@ export default function FeriasPage() {
                                 {evs.map(e => (
                                   <span key={`e${e.sheetRow}`} className={fe.evento}>{e.horario ? `${e.horario} · ` : ""}{e.activity}</span>
                                 ))}
-                                {PERIODOS.flatMap(per => info.items.filter(i => i.p === per)).map(i => (
-                                  <span key={i.id} role="checkbox" aria-checked={i.done} tabIndex={0}
-                                    className={`${fe.item} ${i.done ? fe.itemDone : ""}`} style={{ "--c": PER[i.p].color }}
-                                    onClick={e => { e.stopPropagation(); alternarItem(iso, i.id); }}
-                                    onKeyDown={e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); e.stopPropagation(); alternarItem(iso, i.id); } }}
-                                    title={`${PER[i.p].label} · clique para marcar como feito`}>
-                                    <i>{i.done ? "✓" : ""}</i>{i.t}
-                                  </span>
-                                ))}
+                                {itensDoDia(iso)}
                               </span>
                             )}
                             {info.note && <span className={fe.note}>{info.note}</span>}

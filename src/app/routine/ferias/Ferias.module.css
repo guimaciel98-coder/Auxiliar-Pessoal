@@ -153,6 +153,8 @@
   font-style: normal; font-size: 11px; font-weight: 900; color: #fff; border: 1.5px solid var(--c);
 }
 .itemDone { color: var(--faint); text-decoration: line-through; }
+.item { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+.itemArrastando { opacity: .35; }
 .itemDone i { background: var(--c); }
 .evento {
   display: inline-flex; align-items: center; height: 30px; padding: 0 12px; border-radius: 99px;
