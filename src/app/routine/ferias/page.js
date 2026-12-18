@@ -11,7 +11,7 @@ import fe from "./Ferias.module.css";
 const serif = Fraunces({ subsets: ["latin"], weight: ["400", "500", "600"], style: ["normal", "italic"], display: "swap", variable: "--font-serif" });
 
 // ── Período ──────────────────────────────────────────────────────────────────
-const INICIO = "2026-12-24";
+const INICIO = "2026-12-19";
 const FIM    = "2027-01-18";
 
 const DAY_ABR = ["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"];
@@ -31,6 +31,9 @@ const ESPECIAIS = {
   "2026-12-31": "Réveillon",
   "2027-01-01": "Ano Novo",
 };
+
+// Dias de trabalho dentro do período (em vermelho)
+const TRABALHO = new Set(["2026-12-21", "2026-12-22", "2026-12-23", "2026-12-28", "2026-12-29"]);
 
 // Viagens e bate-voltas (faixa colorida no calendário)
 const VIAGENS = [
@@ -329,6 +332,7 @@ export default function FeriasPage() {
               <div>
                 <h3 className={`${fe.modalTitle} ${serif.className}`}>{fmtLongo(edit.iso)}</h3>
                 {ESPECIAIS[edit.iso] && <span className={fe.especial}>{ESPECIAIS[edit.iso]}</span>}
+                {TRABALHO.has(edit.iso) && <span className={fe.trabTag}>Trabalho</span>}
               </div>
               <button type="button" className={fe.close} onClick={() => setEdit(null)} title="Fechar">✕</button>
             </div>
@@ -385,7 +389,7 @@ export default function FeriasPage() {
         {/* Abertura */}
         <header className={fe.hero}>
           <div className={fe.heroLeft}>
-            <span className={fe.pill}><i />Modo férias · 24 dez → 18 jan</span>
+            <span className={fe.pill}><i />Modo férias · 19 dez → 18 jan</span>
             <h1 className={`${fe.heroNum} ${serif.className}`}>
               {hero.num}<small>{hero.unid}</small>
             </h1>
@@ -403,7 +407,7 @@ export default function FeriasPage() {
           <div className={fe.trilha}>
             {DIAS.map(iso => (
               <span key={iso} title={`${fmtLongo(iso)}${ESPECIAIS[iso] ? ` · ${ESPECIAIS[iso]}` : ""}`}
-                className={`${fe.ponto} ${temPlano(iso) ? fe.pontoPlano : ""} ${ESPECIAIS[iso] ? fe.pontoEsp : ""} ${iso === hoje ? fe.pontoHoje : ""} ${iso < hoje ? fe.pontoPassou : ""}`} />
+                className={`${fe.ponto} ${temPlano(iso) ? fe.pontoPlano : ""} ${ESPECIAIS[iso] ? fe.pontoEsp : ""} ${TRABALHO.has(iso) ? fe.pontoTrab : ""} ${iso === hoje ? fe.pontoHoje : ""} ${iso < hoje ? fe.pontoPassou : ""}`} />
             ))}
           </div>
           <span className={fe.sync} data-falha={falhaSalvar && !salvando ? "1" : undefined}>
@@ -426,7 +430,7 @@ export default function FeriasPage() {
                   const d = isoToDate(iso);
                   return (
                     <button key={iso} type="button" data-iso={iso} onClick={() => irPara(iso)}
-                      className={`${fe.chip} ${iso === diaSel ? fe.chipOn : ""} ${ESPECIAIS[iso] ? fe.chipEsp : ""} ${iso < hoje ? fe.chipPast : ""}`}>
+                      className={`${fe.chip} ${iso === diaSel ? fe.chipOn : ""} ${ESPECIAIS[iso] ? fe.chipEsp : ""} ${TRABALHO.has(iso) ? fe.chipTrab : ""} ${iso < hoje ? fe.chipPast : ""}`}>
                       <span>{DAY_ABR[d.getDay()]}</span>
                       <b>{d.getDate()}</b>
                       <i className={temPlano(iso) ? fe.chipDot : ""} />
@@ -472,8 +476,8 @@ export default function FeriasPage() {
                     const dow = (d.getDay() + 6) % 7;
                     return (
                       <button key={iso} type="button" onClick={() => setSel(iso)}
-                        className={`${fe.calCell} ${iso === diaSel ? fe.calSel : ""} ${iso === hoje ? fe.calHoje : ""} ${iso < hoje ? fe.calPast : ""} ${ESPECIAIS[iso] ? fe.calEsp : ""}`}
-                        title={`${fmtLongo(iso)}${ESPECIAIS[iso] ? " · " + ESPECIAIS[iso] : ""}${v ? " · " + v.nome : ""}`}>
+                        className={`${fe.calCell} ${iso === diaSel ? fe.calSel : ""} ${iso === hoje ? fe.calHoje : ""} ${iso < hoje ? fe.calPast : ""} ${ESPECIAIS[iso] ? fe.calEsp : ""} ${TRABALHO.has(iso) ? fe.calTrab : ""}`}
+                        title={`${fmtLongo(iso)}${ESPECIAIS[iso] ? " · " + ESPECIAIS[iso] : ""}${TRABALHO.has(iso) ? " · Trabalho" : ""}${v ? " · " + v.nome : ""}`}>
                         <b className={serif.className}>{d.getDate()}{(d.getDate() === 1 || iso === INICIO) && <small>{MES_ABR[d.getMonth()]}</small>}</b>
                         <span className={fe.calDots}>{tudoFeito ? <em>✓</em> : pers.map(p => <i key={p} style={{ background: PER[p].color }} />)}</span>
                         <span className={fe.calTxt}>{its.slice(0, 2).map(i => <span key={i.id}>{i.t}</span>)}</span>
@@ -484,6 +488,8 @@ export default function FeriasPage() {
                   })}
                 </div>
                 <div className={fe.calLeg}>
+                  <span><i className={fe.legTrab} />Trabalho</span>
+                  <span><i className={fe.legFer} />Feriado</span>
                   {VIAGENS.map(v => (
                     <span key={v.de}><i style={{ background: v.cor }} />{v.nome} · {fmtCurto(v.de, v.ate)}
                       {v.url && <a href={v.url} target="_blank" rel="noopener noreferrer">ver roteiro ↗</a>}</span>
@@ -498,8 +504,9 @@ export default function FeriasPage() {
                         <h3 className={serif.className}>{fmtLongo(iso)}</h3>
                         <button type="button" className={fe.btnSoft} onClick={() => abrirDia(iso)}>Editar</button>
                       </div>
-                      {(ESPECIAIS[iso] || v) && (
+                      {(ESPECIAIS[iso] || v || TRABALHO.has(iso)) && (
                         <span className={fe.headline}>
+                          {TRABALHO.has(iso) && <span className={fe.trabTag}>Trabalho</span>}
                           {ESPECIAIS[iso] && <span className={fe.especial}>{ESPECIAIS[iso]}</span>}
                           {v && <span className={fe.viagemTag} style={{ "--v": v.cor }}>{v.nome}</span>}
                         </span>
@@ -534,17 +541,18 @@ export default function FeriasPage() {
                       const evs = evDoDia(iso);
                       const passado = iso < hoje;
                       const fds = d.getDay() === 0 || d.getDay() === 6;
-                      const vazio = info.items.length === 0 && evs.length === 0 && !ESPECIAIS[iso] && !viagemDe(iso);
+                      const vazio = info.items.length === 0 && evs.length === 0 && !ESPECIAIS[iso] && !viagemDe(iso) && !TRABALHO.has(iso);
                       return (
                         <div key={iso} id={`d-${iso}`} className={`${fe.day} ${passado ? fe.dayPast : ""} ${iso === hoje ? fe.dayToday : ""} ${fds ? fe.dayFds : ""}`}>
-                          <div className={`${fe.date} ${ESPECIAIS[iso] ? fe.dateEsp : ""}`}>
+                          <div className={`${fe.date} ${ESPECIAIS[iso] ? fe.dateEsp : ""} ${TRABALHO.has(iso) ? fe.dateTrab : ""}`}>
                             <span>{DAY_ABR[d.getDay()]}</span>
                             <b className={serif.className}>{d.getDate()}</b>
                             {(d.getDate() === 1 || iso === INICIO) && <small>{MES_ABR[d.getMonth()]}</small>}
                           </div>
                           <button type="button" className={fe.body} onClick={() => abrirDia(iso)} title="Planejar o dia">
-                            {(ESPECIAIS[iso] || viagemDe(iso)) && (
+                            {(ESPECIAIS[iso] || viagemDe(iso) || TRABALHO.has(iso)) && (
                               <span className={fe.headline}>
+                                {TRABALHO.has(iso) && <span className={fe.trabTag}>Trabalho</span>}
                                 {ESPECIAIS[iso] && <span className={fe.especial}>{ESPECIAIS[iso]}</span>}
                                 {viagemDe(iso) && <span className={fe.viagemTag} style={{ "--v": viagemDe(iso).cor }}>{viagemDe(iso).nome}</span>}
                               </span>

@@ -7,6 +7,8 @@
   --faint: #9aabaf;
   --sea: #2a9d8f;
   --coral: #e07a5f;
+  --feriado: #8e5ac8;
+  --trab: #d64545;
   --card: rgba(255, 255, 255, 0.62);
   --line: rgba(29, 54, 64, 0.08);
   position: relative;
@@ -71,8 +73,9 @@
 .trilha { grid-column: 1 / -1; display: flex; gap: 6px; align-items: center; margin-top: 8px; }
 .ponto { flex: 1; height: 6px; border-radius: 99px; background: rgba(29, 54, 64, 0.08); transition: background .3s; }
 .pontoPlano { background: rgba(42, 157, 143, 0.55); }
-.pontoEsp { background: rgba(224, 122, 95, 0.6); }
-.pontoPlano.pontoEsp { background: var(--coral); }
+.pontoEsp { background: rgba(142, 90, 200, 0.6); }
+.pontoPlano.pontoEsp { background: var(--feriado); }
+.pontoTrab, .pontoPlano.pontoTrab { background: var(--trab); }
 .pontoPassou { opacity: .45; }
 .pontoHoje { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--sea); }
 
@@ -116,7 +119,12 @@
 .date span { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--faint); }
 .date b { font-size: 28px; font-weight: 500; color: var(--ink); margin-top: 4px; }
 .date small { font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--sea); margin-top: 4px; }
-.dateEsp b { color: var(--coral); }
+.dateEsp b { color: var(--feriado); }
+.dateTrab b, .dateTrab span { color: var(--trab) !important; }
+.trabTag {
+  display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 99px;
+  font-size: 12px; font-weight: 700; color: var(--trab); background: rgba(214, 69, 69, 0.12);
+}
 
 .body {
   display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 4px 0; text-align: left;
@@ -127,7 +135,7 @@
 .headline b { font-size: 15.5px; font-weight: 700; color: var(--ink); letter-spacing: -0.01em; }
 .especial {
   display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 99px;
-  font-size: 12px; font-weight: 700; color: var(--coral); background: rgba(224, 122, 95, 0.12);
+  font-size: 12px; font-weight: 700; color: var(--feriado); background: rgba(142, 90, 200, 0.12);
 }
 .note { font-size: 13px; color: var(--muted); line-height: 1.45; white-space: pre-wrap; }
 .livre { font-size: 13.5px; color: var(--faint); font-style: italic; padding-top: 6px; }
@@ -292,7 +300,14 @@
 }
 .calCell b { font-size: 20px; font-weight: 500; line-height: 1; display: flex; align-items: baseline; gap: 3px; }
 .calCell b small { font-family: "Nunito Sans", system-ui, sans-serif; font-size: 10px; font-weight: 700; text-transform: uppercase; color: var(--sea); }
-.calEsp b { color: var(--coral); }
+.calEsp b { color: var(--feriado); }
+.calEsp { background: rgba(142, 90, 200, 0.08); border-color: rgba(142, 90, 200, 0.25); }
+.calTrab b { color: var(--trab); }
+.calTrab { background: rgba(214, 69, 69, 0.07); border-color: rgba(214, 69, 69, 0.25); }
+.calSel.calEsp, .calSel.calTrab { background: var(--ink); border-color: var(--ink); }
+.calSel.calEsp b, .calSel.calTrab b { color: #fff; }
+.legTrab { background: var(--trab); }
+.legFer { background: var(--feriado); }
 .calPast { opacity: .5; }
 .calHoje { box-shadow: 0 0 0 2px var(--sea); }
 .calSel { background: var(--ink); border-color: var(--ink); color: #fff; }
@@ -376,7 +391,8 @@
   .chip b { font-family: var(--font-serif), serif; font-size: 20px; font-weight: 500; line-height: 1.1; }
   .chip i { width: 5px; height: 5px; border-radius: 50%; background: transparent; margin-top: 2px; }
   .chip .chipDot { background: var(--sea); }
-  .chipEsp b { color: var(--coral); }
+  .chipEsp b { color: var(--feriado); }
+  .chipTrab b, .chipTrab span { color: var(--trab); }
   .chipPast { opacity: .5; }
   .chipOn { background: var(--ink) !important; color: #fff; border-color: var(--ink) !important; box-shadow: 0 6px 16px -6px rgba(29, 54, 64, 0.5); }
   .chipOn span { color: rgba(255, 255, 255, 0.6); }
