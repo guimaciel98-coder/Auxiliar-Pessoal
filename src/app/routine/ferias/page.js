@@ -366,9 +366,9 @@ export default function FeriasPage() {
     });
   }
 
-  function abrirDia(iso) {
+  function abrirDia(iso, per) {
     const d = dia(iso);
-    setEdit({ iso, note: d.note ?? "", items: d.items.map(i => ({ ...i })), novo: "", per: "manhã" });
+    setEdit({ iso, note: d.note ?? "", items: d.items.map(i => ({ ...i })), novo: "", per: per ?? "manhã" });
   }
   function addItemEdit() {
     if (!edit.novo.trim()) return;
@@ -428,7 +428,7 @@ export default function FeriasPage() {
     strip.scrollTo({ left: el.offsetLeft - strip.clientWidth / 2 + el.clientWidth / 2, behavior: sel ? "smooth" : "auto" });
   }, [diaSel, loading, aba, sel, hojeLocal]);
 
-  const itensDoDia = iso => PERIODOS.flatMap(per => itensDe(iso).filter(i => i.p === per)).map(i => (
+  const umItem = (iso, i) => (
     <span key={i.id} role="checkbox" aria-checked={i.done} tabIndex={0}
       className={`${fe.item} ${i.td ? fe.itemTd : ""} ${i.done ? fe.itemDone : ""} ${arr?.kind === "item" && arr.id === i.id ? fe.itemArrastando : ""}`} style={{ "--c": PER[i.p].color }}
       onPointerDown={e => pressionarItem(e, iso, i)}
@@ -438,7 +438,33 @@ export default function FeriasPage() {
       title={`${i.td ? "Todoist · " : ""}${PER[i.p].label} · toque para marcar · segure e arraste para outro dia`}>
       <i>{i.done ? "✓" : iconeDe(i.t, i.p).e}</i>{i.t}
     </span>
-  ));
+  );
+  // Dia dividido em manhã, tarde e noite: o que está livre fica à vista (e dá para soltar numa faixa)
+  const faixasDoDia = iso => {
+    const its = itensDe(iso), evs = evDoDia(iso);
+    return (
+      <span className={fe.faixas}>
+        {PERIODOS.map(per => {
+          const doPer = its.filter(i => i.p === per);
+          const evPer = evs.filter(e => perDaHora(e.horario) === per);
+          const livre = doPer.length === 0 && evPer.length === 0;
+          return (
+            <span key={per} data-drop-per={per}
+              onClick={livre ? (e => { e.stopPropagation(); abrirDia(iso, per); }) : undefined}
+              className={`${fe.faixa} ${livre ? fe.faixaLivre : ""} ${arr?.alvo === iso && arr?.per === per ? fe.faixaAlvo : ""}`}
+              style={{ "--c": PER[per].color }}>
+              <span className={fe.faixaRot}>{PER_ICONE[per]} {PER[per].label}</span>
+              <span className={fe.faixaItens}>
+                {evPer.map(e => <span key={`e${e.sheetRow}`} className={fe.evento}>{e.horario ? `${e.horario} · ` : ""}{e.activity}</span>)}
+                {doPer.map(i => umItem(iso, i))}
+                {livre && <em>livre</em>}
+              </span>
+            </span>
+          );
+        })}
+      </span>
+    );
+  };
   const grade = useMemo(gradeCalendario, []);
 
   // ── Arrastar pendência para um dia ─────────────────────────────────────────
@@ -488,8 +514,15 @@ export default function FeriasPage() {
     window.addEventListener("pointercancel", limpar);
     if (!ini.mouse) timer = setTimeout(() => { navigator.vibrate?.(15); comecar(ini.x, ini.y); }, 420);
   }
-  function moverItem(id, from, to) {
-    if (from === to) return;
+  function moverItem(id, from, to, per) {
+    if (from === to) {
+      // Mesmo dia, outra faixa: só troca o período
+      if (per && !String(id).startsWith("td")) mudar(p => {
+        const d = p.days[from]; if (!d) return p;
+        return { ...p, days: { ...p.days, [from]: { ...d, items: d.items.map(i => i.id === id ? { ...i, p: per } : i) } } };
+      });
+      return;
+    }
     if (String(id).startsWith("td:")) {
       const t = tdTasks.find(x => x.id === id.slice(3)); if (!t) return;
       reagendarTd(t, to);
@@ -498,7 +531,7 @@ export default function FeriasPage() {
     }
     const origem = plano.days[from]; const idx = origem?.items.findIndex(i => i.id === id) ?? -1;
     if (idx < 0) return;
-    const item = origem.items[idx];
+    const item = per ? { ...origem.items[idx], p: per } : origem.items[idx];
     mudar(p => {
       const days = { ...p.days }, a = days[from]; if (!a) return p;
       const items = a.items.filter(i => i.id !== id);
@@ -559,14 +592,15 @@ export default function FeriasPage() {
     const mover = ev => {
       const el = document.elementFromPoint(ev.clientX, ev.clientY);
       const alvo = el?.closest?.("[data-drop-iso]")?.getAttribute("data-drop-iso") ?? null;
-      const st = { ...arrRef.current, x: ev.clientX, y: ev.clientY, alvo };
+      const per = alvo ? el?.closest?.("[data-drop-per]")?.getAttribute("data-drop-per") ?? null : null;
+      const st = { ...arrRef.current, x: ev.clientX, y: ev.clientY, alvo, per };
       arrRef.current = st; setArr(st);
     };
     const soltar = () => {
       const st = arrRef.current; arrRef.current = null; setArr(null);
       setTimeout(() => { ignorarClique.current = false; }, 400);
       if (!st?.alvo) return;
-      if (st.kind === "item") moverItem(st.id, st.from, st.alvo); else moverParaDia(st.id, st.alvo);
+      if (st.kind === "item") moverItem(st.id, st.from, st.alvo, st.per); else moverParaDia(st.id, st.alvo);
     };
     const cancelar = () => { arrRef.current = null; setArr(null); setTimeout(() => { ignorarClique.current = false; }, 400); };
     const travarRolagem = ev => ev.preventDefault();
@@ -821,6 +855,7 @@ export default function FeriasPage() {
                         title={`${fmtLongo(iso)}${ESPECIAIS[iso] ? " · " + ESPECIAIS[iso] : ""}${TRABALHO.has(iso) ? " · Trabalho" : ""}${v ? " · " + v.nome : ""}`}>
                         <b className={serif.className}>{d.getDate()}{(d.getDate() === 1 || iso === INICIO) && <small>{MES_ABR[d.getMonth()]}</small>}</b>
                         <span className={fe.calDots}>{tudoFeito ? <em>✓</em> : [...new Set([v?.e, ...its.map(i => iconeDe(i.t, i.p).e)].filter(Boolean))].slice(0, 3).map(e => <span key={e}>{e}</span>)}</span>
+                        <span className={fe.calPers} aria-hidden="true">{PERIODOS.map(p => <i key={p} data-on={its.some(i => i.p === p) ? "1" : undefined} style={{ "--c": PER[p].color }} />)}</span>
                         <span className={fe.calTxt}>{its.slice(0, 2).map(i => <span key={i.id}>{i.t}</span>)}</span>
                         {v && <span className={fe.calBand} style={{ background: v.cor }}
                           data-ini={iso === v.de || dow === 0 ? "1" : undefined} data-fim={iso === v.ate || dow === 6 ? "1" : undefined} />}
@@ -829,6 +864,7 @@ export default function FeriasPage() {
                   })}
                 </div>
                 <div className={fe.calLeg}>
+                  <span><b className={fe.legPers}>{PERIODOS.map(p => <i key={p} style={{ background: PER[p].color }} />)}</b>manhã · tarde · noite (vazia = livre)</span>
                   <span><i className={fe.legTrab} />Trabalho</span>
                   <span><i className={fe.legFer} />Feriado</span>
                   {VIAGENS.map(v => (
@@ -852,12 +888,7 @@ export default function FeriasPage() {
                           {v && <span className={fe.viagemTag} style={{ "--v": v.cor }}>{v.nome}</span>}
                         </span>
                       )}
-                      {(itensDe(iso).length > 0 || evs.length > 0) ? (
-                        <span className={fe.items}>
-                          {evs.map(e => <span key={`e${e.sheetRow}`} className={fe.evento}>{e.horario ? `${e.horario} · ` : ""}{e.activity}</span>)}
-                          {itensDoDia(iso)}
-                        </span>
-                      ) : <span className={fe.livre}>livre</span>}
+                      <div data-drop-iso={iso}>{faixasDoDia(iso)}</div>
                       {info.note && <span className={fe.note}>{info.note}</span>}
                     </div>
                   );
@@ -899,16 +930,8 @@ export default function FeriasPage() {
                                 {viagemDe(iso) && <span className={fe.viagemTag} style={{ "--v": viagemDe(iso).cor }}>{viagemDe(iso).nome}</span>}
                               </span>
                             )}
-                            {(nDia > 0 || evs.length > 0) && (
-                              <span className={fe.items}>
-                                {evs.map(e => (
-                                  <span key={`e${e.sheetRow}`} className={fe.evento}>{e.horario ? `${e.horario} · ` : ""}{e.activity}</span>
-                                ))}
-                                {itensDoDia(iso)}
-                              </span>
-                            )}
+                            {passado && nDia === 0 && evs.length === 0 ? <span className={fe.livre}>—</span> : faixasDoDia(iso)}
                             {info.note && <span className={fe.note}>{info.note}</span>}
-                            {vazio && <span className={fe.livre}>{passado ? "—" : "livre"}</span>}
                           </button>
                           <button type="button" className={fe.add} onClick={() => abrirDia(iso)} title="Planejar o dia">+</button>
                         </div>
