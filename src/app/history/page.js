@@ -13,7 +13,7 @@ const MONTHS = ["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov
 const DAYS   = ["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"];
 
 const PROJ_COLOR = { pessoal: "#94a3b8", vca: "#5b9fd6", pdv: "#818cf8" };
-const PROJ_LABEL = { pessoal: "Pessoal", vca: "VCA Brasil", pdv: "Ponto de Vista" };
+const PROJ_LABEL = { pessoal: "Pessoal", vca: "Mars Veterinary Health", pdv: "Ponto de Vista" };
 
 // BRT: subtrai 3h do UTC
 function brtDate(ms) {

@@ -131,7 +131,7 @@ export default function DailyOrchestrator({ mode = "today" }) {
   const metrics = [
     { key: "all",     label: "Total",         num: all.length,       cor: null },
     { key: "pessoal", label: "Pessoal",        num: cnt.pessoal || 0, cor: PROJ.pessoal.cor },
-    { key: "vca",     label: "VCA Brasil",     num: cnt.vca || 0,     cor: PROJ.vca.cor },
+    { key: "vca",     label: "MVH",            num: cnt.vca || 0,     cor: PROJ.vca.cor },
     { key: "pdv",     label: "Ponto de Vista", num: cnt.pdv || 0,     cor: PROJ.pdv.cor },
   ];
 

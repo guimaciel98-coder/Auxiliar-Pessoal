@@ -126,7 +126,7 @@ export default function DatabasePage() {
           <select className={styles.sel} value={projFilter} onChange={e => setProjFilter(e.target.value)}>
             <option value="all">Todos projetos</option>
             <option value="pessoal">Pessoal</option>
-            <option value="vca">VCA Brasil</option>
+            <option value="vca">Mars Veterinary Health</option>
             <option value="pdv">Ponto de Vista</option>
           </select>
           <select className={styles.sel} value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
@@ -176,7 +176,7 @@ export default function DatabasePage() {
                     </td>
                     <td>
                       <span className={styles.tag} style={{ background: pcolor.bg, borderColor: pcolor.border, color: pcolor.text }}>
-                        {proj === "vca" ? "VCA" : proj === "pdv" ? "PDV" : "PESSOAL"}
+                        {proj === "vca" ? "MVH" : proj === "pdv" ? "PDV" : "PESSOAL"}
                       </span>
                     </td>
                     <td className={`${styles.mono} ${overdue ? styles.overdueText : ""}`}>

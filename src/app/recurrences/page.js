@@ -22,7 +22,7 @@ const GROUPS = [
 const PROJECTS = [
   { key: "all",     label: "Todas" },
   { key: "pessoal", label: "Pessoal",        color: "#94a3b8" },
-  { key: "vca",     label: "VCA Brasil",     color: "#5b9fd6" },
+  { key: "vca",     label: "Mars Veterinary Health",     color: "#5b9fd6" },
   { key: "pdv",     label: "Ponto de Vista", color: "#818cf8" },
 ];
 const PROJ_COLORS = Object.fromEntries(PROJECTS.filter(p => p.color).map(p => [p.key, p.color]));

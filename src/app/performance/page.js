@@ -42,7 +42,7 @@ export default function PerformancePage() {
           <div className={styles.secondaryGrid}>
             <div className={styles.secStat} style={{ borderLeftColor: 'var(--accent-primary)' }}>
               <div className={styles.sVal}>{stats.vca}</div>
-              <div className={styles.sLab}>VCA Brasil</div>
+              <div className={styles.sLab}>Mars Veterinary Health</div>
             </div>
             <div className={styles.secStat} style={{ borderLeftColor: 'var(--accent-secondary)' }}>
               <div className={styles.sVal}>{stats.pdv}</div>

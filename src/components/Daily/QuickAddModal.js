@@ -90,7 +90,7 @@ export default function QuickAddModal({ onClose, onSuccess, initialProjectId, in
   const REC_QUICK = ["todo dia", "todo dia útil", "toda semana", "todo mês"];
   const PROJECTS = [
     { value: "pessoal", label: "Pessoal",        color: PROJ.pessoal.cor },
-    { value: "vca",     label: "VCA Brasil",     color: PROJ.vca.cor },
+    { value: "vca",     label: "Mars Veterinary Health",     color: PROJ.vca.cor },
     { value: "pdv",     label: "Ponto de Vista", color: PROJ.pdv.cor },
   ];
   const PRIORITIES = [
@@ -151,7 +151,7 @@ export default function QuickAddModal({ onClose, onSuccess, initialProjectId, in
               {/* VCA: Gestão Interna ou agência */}
               {taskData.project === "vca" && (
                 <div className={styles.field}>
-                  <span className={styles.label}>Projeto VCA</span>
+                  <span className={styles.label}>Projeto MVH</span>
                   <div className={styles.chipRow}>
                     {[{ id: VCA_MAIN_ID, label: "Gestão Interna" }, ...VCA_AGENCIES].map(a => (
                       <button key={a.id} type="button"

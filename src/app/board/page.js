@@ -598,7 +598,7 @@ export default function ProjectsPage() {
                   onClick={() => { setActiveProject(p); setViewMode("detailed"); setVcaSubFilter("interno"); }}
                 >
                   <span className={styles.tabDot} />
-                  {p === "pessoal" ? "Pessoal" : p === "vca" ? "VCA Brasil" : "Ponto de Vista"}
+                  {p === "pessoal" ? "Pessoal" : p === "vca" ? "Mars Veterinary Health" : "Ponto de Vista"}
                 </button>
               ))}
             </div>

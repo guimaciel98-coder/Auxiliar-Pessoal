@@ -6,7 +6,7 @@ import { PROJ } from "@/config/constants";
 import { niceName } from "@/utils/niceName";
 import { recPt } from "@/utils/recurrenceText";
 
-const PROJ_LABELS = { pessoal: "Pessoal", vca: "VCA Brasil", pdv: "Ponto de Vista" };
+const PROJ_LABELS = { pessoal: "Pessoal", vca: "Mars Veterinary Health", pdv: "Ponto de Vista" };
 
 const PRIO_META   = {
   p1: { label: "P1 · Urgente", color: "#ff5a5f", bg: "rgba(255,77,77,0.12)", border: "rgba(255,77,77,0.25)" },
@@ -121,7 +121,7 @@ export default function TaskEditModal({ task, onClose, onSuccess, clients: clien
   // ── Opções visuais ─────────────────────────────────────────────────────────
   const PROJECTS = [
     { value: "pessoal", label: "Pessoal",        color: PROJ.pessoal.cor },
-    { value: "vca",     label: "VCA Brasil",     color: PROJ.vca.cor },
+    { value: "vca",     label: "Mars Veterinary Health",     color: PROJ.vca.cor },
     { value: "pdv",     label: "Ponto de Vista", color: PROJ.pdv.cor },
   ];
   const PRIORITIES = [

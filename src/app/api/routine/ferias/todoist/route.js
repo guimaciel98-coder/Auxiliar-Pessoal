@@ -1,4 +1,8 @@
 import { fetchAllProjectTasks } from "@/lib/todoist";
+import { PROJ } from "@/config/constants";
+
+// Trabalho (Mars Veterinary Health e a Ocupe) não entra nas férias
+const FORA = new Set([PROJ.vca.id, ...(PROJ.vca.extraIds ?? [])]);
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +19,7 @@ export async function GET(req) {
     const seen = new Set();
     const tasks = [];
     for (const t of raw) {
-      if (t.checked || t.is_completed || t.completed_at || t.is_deleted || seen.has(t.id)) continue;
+      if (FORA.has(t.project_id) || t.checked || t.is_completed || t.completed_at || t.is_deleted || seen.has(t.id)) continue;
       const due = t.due?.date; if (!due) continue;
       const iso = due.slice(0, 10);
       if (iso < de || iso > ate) continue;

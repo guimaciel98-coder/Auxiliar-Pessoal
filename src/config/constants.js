@@ -12,7 +12,7 @@ export const PROJ = {
       "6fCfcJvXv6MjF6Pq", // OCUPE  (Carol Macarone, Santé e Hive foram encerradas em nov/26)
     ],
     cor:      "#5b9fd6",
-    label:    "VCA BRASIL",
+    label:    "MARS VETERINARY HEALTH",
   },
   pdv: {
     id:    "6CrcpXWwgMGrrrpv",

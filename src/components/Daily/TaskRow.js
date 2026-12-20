@@ -71,7 +71,7 @@ export default function TaskRow({
   
   if (showContext && t.proj) {
     if (t.proj === "vca") {
-      contextLabel = "VCA Brasil";
+      contextLabel = "Mars Veterinary Health";
       contextColor = "linear-gradient(135deg, #3b82f6, #8b5cf6)";
     } else if (t.proj === "pdv") {
       contextLabel = "Ponto de Vista";
