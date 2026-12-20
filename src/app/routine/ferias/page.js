@@ -37,11 +37,77 @@ const TRABALHO = new Set(["2026-12-21", "2026-12-22", "2026-12-23", "2026-12-28"
 
 // Viagens e bate-voltas (faixa colorida no calendário)
 const VIAGENS = [
-  { de: "2027-01-07", ate: "2027-01-10", nome: "Viagem Litoral Norte", cor: "#2a9d8f", url: "https://claude.ai/artifact/T4PHV8PFkowfM8v5JZUEsj" },
-  { de: "2027-01-13", ate: "2027-01-13", nome: "Bate-volta Paranapiacaba", cor: "#c08a52" },
-  { de: "2027-01-15", ate: "2027-01-15", nome: "Bate-volta Atibaia", cor: "#c08a52" },
+  { de: "2027-01-07", ate: "2027-01-10", nome: "Viagem Litoral Norte", e: "🌊", cor: "#2a9d8f", url: "https://claude.ai/artifact/T4PHV8PFkowfM8v5JZUEsj" },
+  { de: "2027-01-13", ate: "2027-01-13", nome: "Bate-volta Paranapiacaba", e: "🚂", cor: "#c08a52" },
+  { de: "2027-01-15", ate: "2027-01-15", nome: "Bate-volta Atibaia", e: "⛰️", cor: "#c08a52" },
 ];
 const viagemDe = iso => VIAGENS.find(v => iso >= v.de && iso <= v.ate);
+
+// Marcos das férias (cartões no topo)
+const MARCOS = [
+  { de: "2026-12-24", ate: "2026-12-25", e: "🎄", nome: "Natal" },
+  { de: "2026-12-31", ate: "2027-01-01", e: "🎆", nome: "Réveillon" },
+  { de: "2027-01-07", ate: "2027-01-10", e: "🌊", nome: "Litoral Norte" },
+  { de: "2027-01-13", ate: "2027-01-13", e: "🚂", nome: "Paranapiacaba" },
+  { de: "2027-01-15", ate: "2027-01-15", e: "⛰️", nome: "Atibaia" },
+  { de: "2027-01-19", ate: "2027-01-19", e: "💼", nome: "Volta ao trabalho" },
+];
+
+// Ícone de cada atividade, pelo texto (a ordem importa: o mais específico primeiro)
+const ICONES = [
+  [/nata[cç][aã]o|nadar|piscina/i, "🏊", "treino"],
+  [/corrida|correr/i, "🏃", "treino"],
+  [/pedal|bike|ciclo/i, "🚴", "treino"],
+  [/jiu/i, "🥋", "treino"],
+  [/surf/i, "🏄", "treino"],
+  [/escalada/i, "🧗", "treino"],
+  [/trilha|pico|pedra grande/i, "🥾", "treino"],
+  [/caminhada/i, "🚶", "treino"],
+  [/exame|consulta|dentista|m[eé]dic|bucomaxilo|urolog|oftalmo/i, "🩺", "tarefa"],
+  [/decidir/i, "🤔", "tarefa"],
+  [/mercado|compras/i, "🛒", "tarefa"],
+  [/\bpag|\bconta|cart[oõ]es|cart[aã]o|caixa|reembolso/i, "💳", "tarefa"],
+  [/semana/i, "🗓️", "tarefa"],
+  [/r[eé]veillon|virada/i, "🎆", "passeio"],
+  [/ceia|natal/i, "🎄", "passeio"],
+  [/p[oô]r do sol/i, "🌅", "passeio"],
+  [/praia|maresias|juquehy|sahy|baleia|camburi|barra do una/i, "🏖️", "passeio"],
+  [/museu|pinacoteca|japan house|vila inglesa/i, "🏛️", "passeio"],
+  [/cinema|filme/i, "🎬", "descanso"],
+  [/show|m[uú]sica|\bbar\b/i, "🎶", "passeio"],
+  [/trem|paranapiacaba/i, "🚂", "passeio"],
+  [/[oô]nibus|atibaia/i, "🚌", "passeio"],
+  [/carro|congonhas|estrada|tamoios/i, "🚗", "tarefa"],
+  [/mala|barraca|camping/i, "🧳", "tarefa"],
+  [/almo[cç]|jantar|cozinhar|receita|comida|feij[aã]o/i, "🍽️", "passeio"],
+  [/kitnet|check-in/i, "🏠", "tarefa"],
+  [/caf[eé]/i, "☕", "descanso"],
+  [/livro/i, "📖", "descanso"],
+  [/dormir|despertador/i, "😴", "descanso"],
+  [/descans|nada planejado|n[aã]o fazer nada/i, "🛋️", "descanso"],
+  [/fam[ií]lia/i, "👨‍👩‍👧", "passeio"],
+  [/amigos/i, "🍻", "passeio"],
+  [/faxina|limp/i, "🧹", "tarefa"],
+  [/lavar|roupa|toalha/i, "🧺", "tarefa"],
+  [/planta|regar/i, "🪴", "tarefa"],
+  [/presente|embrulhar/i, "🎁", "tarefa"],
+  [/ingl[eê]s|estudar/i, "📚", "tarefa"],
+  [/cabel/i, "💇", "tarefa"],
+  [/contrato|vagas|curr[ií]culo|documento|visto|certid/i, "📄", "tarefa"],
+  [/trabalho|reuni[aã]o|checagem|aviso de f[eé]rias/i, "💼", "tarefa"],
+  [/t[eê]nis|cal[cç]a/i, "👟", "tarefa"],
+];
+const PER_ICONE = { "manhã": "☀️", "tarde": "🌤️", "noite": "🌙" };
+function iconeDe(t, per) {
+  for (const [re, e, c] of ICONES) if (re.test(t)) return { e, c };
+  return { e: PER_ICONE[per] ?? "•", c: "tarefa" };
+}
+const CATS = [
+  { k: "treino",   e: "🏃", label: "Treinos" },
+  { k: "passeio",  e: "🌴", label: "Passeios" },
+  { k: "descanso", e: "🛋️", label: "Descanso" },
+  { k: "tarefa",   e: "✅", label: "Tarefas" },
+];
 const SEM_CAL = ["Seg","Ter","Qua","Qui","Sex","Sáb","Dom"];
 function fmtCurto(a, b) {
   const x = isoToDate(a), y = isoToDate(b);
@@ -282,6 +348,15 @@ export default function FeriasPage() {
     try { await postar("/api/tasks/reschedule", { taskId: t.id, dueDate: String(msDoDia(iso, t.hora)), timed: !!t.hora }); setTdFalha(false); }
     catch { setTdFalha(true); recarregarTd(); }
   }
+  // Símbolo do dia: viagem, data especial, trabalho ou a atividade mais marcante
+  const ESP_ICONE = { "2026-12-24": "🎄", "2026-12-25": "🎄", "2026-12-31": "🎆", "2027-01-01": "🥂" };
+  const iconeDoDia = iso => {
+    const v = viagemDe(iso); if (v) return v.e;
+    if (ESP_ICONE[iso]) return ESP_ICONE[iso];
+    if (TRABALHO.has(iso)) return "💼";
+    const ics = itensDe(iso).map(i => iconeDe(i.t, i.p));
+    return (ics.find(x => x.c === "passeio") ?? ics.find(x => x.c === "treino") ?? ics[0])?.e ?? "";
+  };
   const alternar = (iso, i) => i.td ? alternarTd(iso, i) : alternarItem(iso, i.id);
 
   function alternarItem(iso, id) {
@@ -326,6 +401,8 @@ export default function FeriasPage() {
   const todos  = DIAS.flatMap(itensDe);
   const feitos = todos.filter(i => i.done).length;
   const pct    = todos.length ? Math.round((feitos / todos.length) * 100) : 0;
+  const porCat = Object.fromEntries(CATS.map(c => [c.k, { tot: 0, ok: 0 }]));
+  for (const i of todos) { const c = porCat[iconeDe(i.t, i.p).c]; c.tot++; if (i.done) c.ok++; }
   const temPlano = iso => itensDe(iso).length > 0;
   const planejados  = DIAS.filter(temPlano).length;
   const pendAbertas = plano.pend.filter(x => !x.done).length;
@@ -359,7 +436,7 @@ export default function FeriasPage() {
       onClick={e => { e.stopPropagation(); if (ignorarClique.current) { ignorarClique.current = false; return; } alternar(iso, i); }}
       onKeyDown={e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); e.stopPropagation(); alternar(iso, i); } }}
       title={`${i.td ? "Todoist · " : ""}${PER[i.p].label} · toque para marcar · segure e arraste para outro dia`}>
-      <i>{i.done ? "✓" : ""}</i>{i.t}
+      <i>{i.done ? "✓" : iconeDe(i.t, i.p).e}</i>{i.t}
     </span>
   ));
   const grade = useMemo(gradeCalendario, []);
@@ -641,10 +718,17 @@ export default function FeriasPage() {
           </div>
 
           <div className={fe.heroStats}>
-            <div><b className={serif.className}>{planejados}<small>/{DIAS.length}</small></b><span>dias com plano</span></div>
-            <div><b className={serif.className}>{feitos}<small>/{todos.length}</small></b><span>momentos vividos</span></div>
-            <div><b className={serif.className}>{pendAbertas}</b><span>{pendAbertas === 1 ? "pendência" : "pendências"}</span></div>
+            {CATS.map(c => (
+              <div key={c.k} className={fe.cat} title={`${porCat[c.k].ok} de ${porCat[c.k].tot} feitos`}>
+                <em>{c.e}</em>
+                <b className={serif.className}>{porCat[c.k].tot}</b>
+                <span>{c.label}</span>
+                <i style={{ "--p": porCat[c.k].tot ? `${(porCat[c.k].ok / porCat[c.k].tot) * 100}%` : "0%" }} />
+              </div>
+            ))}
           </div>
+
+          <p className={fe.vividos}><b>{feitos}</b> de {todos.length} momentos vividos <span>·</span> {planejados} de {DIAS.length} dias com plano</p>
 
           {/* Linha do período: um ponto por dia */}
           <div className={fe.trilha}>
@@ -652,6 +736,23 @@ export default function FeriasPage() {
               <span key={iso} title={`${fmtLongo(iso)}${ESPECIAIS[iso] ? ` · ${ESPECIAIS[iso]}` : ""}`}
                 className={`${fe.ponto} ${temPlano(iso) ? fe.pontoPlano : ""} ${ESPECIAIS[iso] ? fe.pontoEsp : ""} ${TRABALHO.has(iso) ? fe.pontoTrab : ""} ${iso === hoje ? fe.pontoHoje : ""} ${iso < hoje ? fe.pontoPassou : ""}`} />
             ))}
+          </div>
+          <div className={fe.marcos}>
+            {MARCOS.map(m => {
+              const passou = m.ate < hoje, agora = hoje >= m.de && hoje <= m.ate;
+              const falta = diffDays(hoje, m.de);
+              const dentro = m.de <= FIM;
+              return (
+                <button key={m.de} type="button" disabled={!dentro}
+                  className={`${fe.marco} ${passou ? fe.marcoPassou : ""} ${agora ? fe.marcoAgora : ""}`}
+                  onClick={() => { if (!dentro) return; setAba("dias"); setTimeout(() => irPara(m.de), 60); }}>
+                  <em>{m.e}</em>
+                  <b>{m.nome}</b>
+                  <span>{fmtCurto(m.de, m.ate)}</span>
+                  <small>{agora ? "é agora!" : passou ? "já foi" : falta === 1 ? "amanhã" : `em ${falta} dias`}</small>
+                </button>
+              );
+            })}
           </div>
           <span className={fe.sync} data-falha={(falhaSalvar || tdFalha) && !salvando ? "1" : undefined}>
             {salvando ? "Salvando…" : falhaSalvar ? "Não salvou · tente de novo" : tdFalha ? "Todoist não respondeu" : carregou.current && !erro ? "Salvo" : ""}
@@ -663,9 +764,6 @@ export default function FeriasPage() {
             <div className={fe.seg}>
               <button type="button" className={aba === "dias" ? fe.segOn : ""} onClick={() => setAba("dias")}>Dias</button>
               <button type="button" className={aba === "cal" ? fe.segOn : ""} onClick={() => setAba("cal")}>Calendário</button>
-              <button type="button" className={aba === "pend" ? fe.segOn : ""} onClick={() => setAba("pend")}>
-                Pendências{pendAbertas > 0 && <i>{pendAbertas}</i>}
-              </button>
             </div>
             {aba === "dias" && (
               <div className={fe.strip} ref={stripRef}>
@@ -676,7 +774,7 @@ export default function FeriasPage() {
                       className={`${fe.chip} ${iso === diaSel ? fe.chipOn : ""} ${ESPECIAIS[iso] ? fe.chipEsp : ""} ${TRABALHO.has(iso) ? fe.chipTrab : ""} ${iso < hoje ? fe.chipPast : ""}`}>
                       <span>{DAY_ABR[d.getDay()]}</span>
                       <b>{d.getDate()}</b>
-                      <i className={temPlano(iso) ? fe.chipDot : ""} />
+                      <em className={fe.chipIco}>{iconeDoDia(iso)}</em>
                     </button>
                   );
                 })}
@@ -722,7 +820,7 @@ export default function FeriasPage() {
                         className={`${arr?.alvo === iso ? fe.alvo : ""} ${fe.calCell} ${iso === diaSel ? fe.calSel : ""} ${iso === hoje ? fe.calHoje : ""} ${iso < hoje ? fe.calPast : ""} ${ESPECIAIS[iso] ? fe.calEsp : ""} ${TRABALHO.has(iso) ? fe.calTrab : ""}`}
                         title={`${fmtLongo(iso)}${ESPECIAIS[iso] ? " · " + ESPECIAIS[iso] : ""}${TRABALHO.has(iso) ? " · Trabalho" : ""}${v ? " · " + v.nome : ""}`}>
                         <b className={serif.className}>{d.getDate()}{(d.getDate() === 1 || iso === INICIO) && <small>{MES_ABR[d.getMonth()]}</small>}</b>
-                        <span className={fe.calDots}>{tudoFeito ? <em>✓</em> : pers.map(p => <i key={p} style={{ background: PER[p].color }} />)}</span>
+                        <span className={fe.calDots}>{tudoFeito ? <em>✓</em> : [...new Set([v?.e, ...its.map(i => iconeDe(i.t, i.p).e)].filter(Boolean))].slice(0, 3).map(e => <span key={e}>{e}</span>)}</span>
                         <span className={fe.calTxt}>{its.slice(0, 2).map(i => <span key={i.id}>{i.t}</span>)}</span>
                         {v && <span className={fe.calBand} style={{ background: v.cor }}
                           data-ini={iso === v.de || dow === 0 ? "1" : undefined} data-fim={iso === v.ate || dow === 6 ? "1" : undefined} />}
@@ -787,7 +885,7 @@ export default function FeriasPage() {
                       const nDia = itensDe(iso).length;
                       const vazio = nDia === 0 && evs.length === 0 && !ESPECIAIS[iso] && !viagemDe(iso) && !TRABALHO.has(iso);
                       return (
-                        <div key={iso} id={`d-${iso}`} data-drop-iso={iso} className={`${arr?.alvo === iso ? fe.alvo : ""} ${fe.day} ${passado ? fe.dayPast : ""} ${iso === hoje ? fe.dayToday : ""} ${fds ? fe.dayFds : ""}`}>
+                        <div key={iso} id={`d-${iso}`} data-drop-iso={iso} data-emoji={iconeDoDia(iso)} style={viagemDe(iso) ? { "--v": viagemDe(iso).cor } : undefined} className={`${arr?.alvo === iso ? fe.alvo : ""} ${fe.day} ${viagemDe(iso) ? fe.dayViagem : ""} ${passado ? fe.dayPast : ""} ${iso === hoje ? fe.dayToday : ""} ${fds ? fe.dayFds : ""}`}>
                           <div className={`${fe.date} ${ESPECIAIS[iso] ? fe.dateEsp : ""} ${TRABALHO.has(iso) ? fe.dateTrab : ""}`}>
                             <span>{DAY_ABR[d.getDay()]}</span>
                             <b className={serif.className}>{d.getDate()}</b>
@@ -833,27 +931,6 @@ export default function FeriasPage() {
                 </div>
               </div>
 
-              <div className={`${fe.card} ${fe.pendCard}`}>
-                <div className={`${fe.sideTitle} ${serif.className}`}>Pendências</div>
-                <p className={fe.dica}>Segure o ⠿ e arraste para um dia.</p>
-                <div className={fe.pendList}>
-                  {plano.pend.length === 0 && <p className={fe.vazioTxt}>Reservas, compras, malas… anote aqui e esqueça.</p>}
-                  {[...plano.pend].sort((a, b) => a.done - b.done).map(x => (
-                    <div key={x.id} className={`${fe.pend} ${x.done ? fe.pendDone : ""}`}>
-                      <button type="button" className={fe.grip} onPointerDown={e => iniciarArrasto(e, x)}
-                        aria-label="Arrastar para um dia" title="Arraste para um dia">⠿</button>
-                      <button type="button" className={fe.check} onClick={() => alternarPend(x.id)} aria-label={x.done ? "Desmarcar" : "Marcar como feita"}>{x.done ? "✓" : ""}</button>
-                      <span>{x.text}</span>
-                      <button type="button" className={fe.del} onClick={() => removerPend(x.id)} title="Remover">✕</button>
-                    </div>
-                  ))}
-                </div>
-                <div className={fe.addRow} style={{ marginTop: 12 }}>
-                  <input value={novaPend} className={fe.input} placeholder="Nova pendência"
-                    onChange={e => setNovaPend(e.target.value)} onKeyDown={e => e.key === "Enter" && addPend()} />
-                  <button type="button" className={fe.btnSoft} onClick={addPend} aria-label="Adicionar pendência">+</button>
-                </div>
-              </div>
             </aside>
           </div>
         )}

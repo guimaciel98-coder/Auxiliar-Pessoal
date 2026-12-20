@@ -63,11 +63,37 @@
 .heroTxt { margin-top: 6px; font-size: 17px; color: var(--muted); }
 .frase { margin-top: 14px; font-size: 19px; font-style: italic; color: var(--sea); }
 
-.heroStats { display: flex; gap: 34px; padding-bottom: 6px; }
-.heroStats div { display: flex; flex-direction: column; gap: 2px; }
-.heroStats b { font-size: 38px; font-weight: 500; line-height: 1; color: var(--ink); }
-.heroStats b small { font-size: 18px; color: var(--faint); font-weight: 400; }
-.heroStats span { font-size: 12.5px; color: var(--muted); }
+.heroStats { display: grid; grid-template-columns: repeat(4, 112px); gap: 10px; padding-bottom: 6px; }
+.cat {
+  position: relative; display: flex; flex-direction: column; gap: 2px; padding: 14px 14px 16px; border-radius: 20px; overflow: hidden;
+  background: rgba(255, 255, 255, 0.62); border: 1px solid rgba(255, 255, 255, 0.9); box-shadow: 0 10px 26px -18px rgba(29, 54, 64, 0.35);
+}
+.cat em { font-style: normal; font-size: 24px; line-height: 1; margin-bottom: 6px; }
+.cat b { font-size: 30px; font-weight: 500; line-height: 1; color: var(--ink); }
+.cat span { font-size: 12.5px; color: var(--muted); }
+.cat i { position: absolute; left: 0; bottom: 0; height: 4px; width: var(--p); background: var(--sea); border-radius: 0 4px 4px 0; transition: width .5s; }
+
+.vividos { grid-column: 1 / -1; font-size: 13.5px; color: var(--muted); margin-bottom: -8px; }
+.vividos b { color: var(--sea); font-size: 15px; }
+.vividos span { margin: 0 6px; color: var(--faint); }
+
+/* Marcos: Natal, Réveillon, viagens… */
+.marcos { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin-top: 4px; }
+.marco {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 12px 14px; border-radius: 18px; text-align: left;
+  background: rgba(255, 255, 255, 0.55); border: 1px solid rgba(255, 255, 255, 0.9); cursor: pointer; font-family: inherit; color: var(--ink);
+  transition: transform .15s, background .15s;
+}
+.marco:hover:not(:disabled) { transform: translateY(-2px); background: rgba(255, 255, 255, 0.85); }
+.marco:disabled { cursor: default; }
+.marco em { font-style: normal; font-size: 26px; line-height: 1.1; margin-bottom: 4px; }
+.marco b { font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.marco span { font-size: 12px; color: var(--muted); }
+.marco small { margin-top: 4px; font-size: 11.5px; font-weight: 700; color: var(--sea); }
+.marcoPassou { opacity: .45; }
+.marcoAgora { background: var(--ink); color: #fff; border-color: var(--ink); }
+.marcoAgora span { color: rgba(255, 255, 255, .7); }
+.marcoAgora small { color: #8fe0d4; }
 
 /* Trilha: um ponto por dia das férias */
 .trilha { grid-column: 1 / -1; display: flex; gap: 6px; align-items: center; margin-top: 8px; }
@@ -111,6 +137,13 @@
   padding: 12px 6px; border-top: 1px solid var(--line); border-radius: 14px; transition: background .2s;
 }
 .day:hover { background: rgba(255, 255, 255, 0.5); }
+.day { position: relative; overflow: hidden; }
+.day::after {
+  content: attr(data-emoji); position: absolute; right: 42px; bottom: -10px; font-size: 54px; line-height: 1;
+  opacity: .14; pointer-events: none; filter: saturate(.8);
+}
+.day > * { position: relative; z-index: 1; }
+.dayViagem { background: linear-gradient(100deg, color-mix(in srgb, var(--v) 14%, transparent), transparent 75%); }
 .dayFds .date span { color: var(--sea); }
 .dayPast { opacity: .5; }
 .dayToday { background: rgba(42, 157, 143, 0.08); }
@@ -149,15 +182,16 @@
 }
 .item:hover { background: color-mix(in srgb, var(--c) 10%, #fff); }
 .item i {
-  width: 18px; height: 18px; border-radius: 50%; flex-shrink: 0; display: grid; place-items: center;
-  font-style: normal; font-size: 11px; font-weight: 900; color: #fff; border: 1.5px solid var(--c);
+  width: 22px; height: 22px; border-radius: 50%; flex-shrink: 0; display: grid; place-items: center;
+  font-style: normal; font-size: 13px; font-weight: 900; color: #fff; line-height: 1;
+  background: color-mix(in srgb, var(--c) 16%, #fff);
 }
 .itemDone { color: var(--faint); text-decoration: line-through; }
 .item { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
 .itemArrastando { opacity: .35; }
 .itemTd::after { content: "Todoist"; margin-left: 6px; font-size: 9.5px; font-weight: 700; letter-spacing: .02em; color: #db4c3f; opacity: .85; }
 .itemDone.itemTd::after { opacity: .45; }
-.itemDone i { background: var(--c); }
+.itemDone i { background: var(--c); font-size: 11px; }
 .evento {
   display: inline-flex; align-items: center; height: 30px; padding: 0 12px; border-radius: 99px;
   font-size: 13px; font-weight: 600; color: #b8613f; background: rgba(224, 122, 95, 0.06); border: 1px dashed rgba(224, 122, 95, 0.45);
@@ -362,7 +396,7 @@
 .calSel { background: var(--ink); border-color: var(--ink); color: #fff; }
 .calSel b, .calSel b small { color: #fff; }
 .calSel .calTxt span { color: rgba(255, 255, 255, 0.85); }
-.calDots { display: flex; gap: 3px; min-height: 7px; }
+.calDots { display: flex; gap: 1px; min-height: 16px; font-size: 14px; line-height: 1; }
 .calDots i { width: 7px; height: 7px; border-radius: 50%; }
 .calDots em { font-style: normal; font-size: 11px; font-weight: 800; color: var(--sea); line-height: 1; }
 .calSel .calDots em { color: #8fe0d4; }
@@ -399,12 +433,26 @@
   .heroNum small { font-size: 22px; margin-left: 8px; }
   .heroTxt { font-size: 15px; margin-top: 2px; }
   .frase { font-size: 16.5px; margin-top: 8px; }
-  .heroStats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 0; }
-  .heroStats div { padding: 10px 12px; border-radius: 16px; background: rgba(255, 255, 255, 0.55); border: 1px solid rgba(255, 255, 255, 0.85); }
-  .heroStats b { font-size: 24px; }
-  .heroStats b small { font-size: 13px; }
-  .heroStats span { font-size: 11.5px; line-height: 1.25; }
-  .trilha { gap: 3px; margin-top: 0; }
+  .heroStats { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; padding: 0; }
+  .cat { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 5px; padding: 9px 9px 10px; border-radius: 16px; }
+  .cat em { font-size: 16px; margin: 0; }
+  .cat b { font-size: 21px; }
+  .cat span { grid-column: 1 / -1; margin-top: 2px; }
+  .cat span { font-size: 11px; }
+  .cat i { height: 3px; }
+  .vividos { font-size: 12.5px; margin: -2px 0 -6px; }
+  .vividos b { font-size: 14px; }
+  .marcos {
+    display: flex; gap: 8px; overflow-x: auto; margin: 2px -16px 0; padding: 2px 16px 4px;
+    scrollbar-width: none; -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity;
+  }
+  .marcos::-webkit-scrollbar { display: none; }
+  .marco { flex: 0 0 118px; padding: 10px 12px; border-radius: 16px; scroll-snap-align: start; }
+  .marco em { font-size: 24px; }
+  .marco b { font-size: 13.5px; }
+  .marco span { font-size: 11.5px; }
+  .marco small { font-size: 11px; }
+  .trilha { display: none; }
   .ponto { height: 5px; }
   .sync { top: 8px; right: 0; }
 
@@ -415,7 +463,7 @@
     background: rgba(240, 238, 230, 0.86); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
     border-bottom: 1px solid rgba(29, 54, 64, 0.05);
   }
-  .seg { display: grid; grid-template-columns: 1fr 1.15fr 1.2fr; padding: 4px; border-radius: 15px; background: rgba(29, 54, 64, 0.06); }
+  .seg { display: grid; grid-template-columns: 1fr 1fr; padding: 4px; border-radius: 15px; background: rgba(29, 54, 64, 0.06); }
   .seg button {
     height: 40px; border-radius: 12px; font-size: 14px; font-weight: 600; color: var(--muted);
     display: flex; align-items: center; justify-content: center; gap: 7px;
@@ -432,21 +480,20 @@
   }
   .strip::-webkit-scrollbar { display: none; }
   .chip {
-    position: relative; flex: 0 0 46px; height: 58px; border-radius: 15px;
+    position: relative; flex: 0 0 48px; height: 68px; border-radius: 15px;
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
     color: var(--ink); background: rgba(255, 255, 255, 0.6); border: 1px solid rgba(255, 255, 255, 0.9) !important;
   }
   .chip span { font-size: 9.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
   .chip b { font-family: var(--font-serif), serif; font-size: 20px; font-weight: 500; line-height: 1.1; }
-  .chip i { width: 5px; height: 5px; border-radius: 50%; background: transparent; margin-top: 2px; }
-  .chip .chipDot { background: var(--sea); }
+  .chipIco { font-style: normal; font-size: 15px; line-height: 1; min-height: 15px; margin-top: 2px; }
   .chipEsp b { color: var(--feriado); }
   .chipTrab b, .chipTrab span { color: var(--trab); }
   .chipPast { opacity: .5; }
   .chipOn { background: var(--ink) !important; color: #fff; border-color: var(--ink) !important; box-shadow: 0 6px 16px -6px rgba(29, 54, 64, 0.5); }
   .chipOn span { color: rgba(255, 255, 255, 0.6); }
   .chipOn b { color: #fff; }
-  .chipOn .chipDot { background: #8fe0d4; }
+
 
   /* Uma coluna: dia em destaque → semanas; pendências na outra aba */
   .layout { display: flex; flex-direction: column; gap: 14px; }
@@ -454,10 +501,6 @@
   .postal { order: 1; }
   .semanas { order: 2; gap: 14px; }
   .andamento { display: none; }
-  .pendCard { order: 3; }
-  .layout[data-aba="dias"] .pendCard,
-  .layout[data-aba="cal"] .pendCard { display: none; }
-  .layout[data-aba="pend"] .colMain { display: none; }
   .vista { display: none; }
   .cal { padding: 14px 10px; }
   .calHead h2 { font-size: 20px; }
@@ -467,6 +510,8 @@
   .calCell b { font-size: 17px; flex-direction: column; align-items: center; gap: 1px; }
   .calCell b small { font-size: 8.5px; }
   .calTxt { display: none; }
+  .calDots { font-size: 11.5px; gap: 0; letter-spacing: -1px; min-height: 13px; }
+  .day::after { font-size: 44px; right: 40px; }
   .calBand { bottom: 4px; height: 5px; }
   .calBand[data-ini] { left: 5px; }
   .calBand[data-fim] { right: 5px; }
