@@ -11,7 +11,7 @@ import fe from "./Ferias.module.css";
 const serif = Fraunces({ subsets: ["latin"], weight: ["400", "500", "600"], style: ["normal", "italic"], display: "swap", variable: "--font-serif" });
 
 // ── Período ──────────────────────────────────────────────────────────────────
-const INICIO = "2026-12-18";
+const INICIO = "2026-12-23";
 const FIM    = "2027-01-18";
 
 const DAY_ABR = ["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"];
@@ -564,7 +564,7 @@ export default function FeriasPage() {
         {/* Abertura */}
         <header className={fe.hero}>
           <div className={fe.heroLeft}>
-            <span className={fe.pill}><i />Modo férias · 18 dez → 18 jan</span>
+            <span className={fe.pill}><i />Modo férias · 23 dez → 18 jan</span>
             <h1 className={`${fe.heroNum} ${serif.className}`}>
               {hero.num}<small>{hero.unid}</small>
             </h1>
