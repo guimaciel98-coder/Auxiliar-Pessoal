@@ -102,7 +102,15 @@ function gradeCalendario() {
   return out;
 }
 
-const VAZIO = { v: 2, days: {}, pend: [] };
+const VAZIO = { v: 2, days: {}, pend: [], tdFeitos: {} };
+// Tarefa do Todoist entra no período pelo horário (sem horário fica à tarde)
+const perDaHora = h => !h ? "tarde" : h < "12:00" ? "manhã" : h < "18:00" ? "tarde" : "noite";
+const msDoDia = (iso, hora) => {
+  const [y, m, d] = iso.split("-").map(Number);
+  if (!hora) return Date.UTC(y, m - 1, d, 15, 0, 0); // meio-dia em Brasília
+  const [hh, mm] = hora.split(":").map(Number);
+  return Date.UTC(y, m - 1, d, hh + 3, mm, 0);
+};
 
 // Anel de andamento (próprio, para fundo claro)
 function Anel({ pct }) {
@@ -150,6 +158,8 @@ export default function FeriasPage() {
   const hoje = hojeLocal ?? INICIO;
   const [plano, setPlano]       = useState(VAZIO);
   const [eventos, setEventos]   = useState([]);
+  const [tdTasks, setTdTasks]   = useState([]);     // tarefas do Todoist dentro das férias
+  const [tdFalha, setTdFalha]   = useState(false);
   const [loading, setLoading]   = useState(true);
   const [erro, setErro]         = useState(null);
   const [salvando, setSalvando] = useState(false);
@@ -165,10 +175,12 @@ export default function FeriasPage() {
 
   const carregar = useCallback(async () => {
     try {
-      const [rf, re] = await Promise.all([
+      const [rf, re, rt] = await Promise.all([
         fetch("/api/routine/ferias", { cache: "no-store" }).then(r => r.json()),
         fetch("/api/routine?agenda=1", { cache: "no-store" }).then(r => r.json()).catch(() => null),
+        fetch(`/api/routine/ferias/todoist?de=${INICIO}&ate=${FIM}`, { cache: "no-store" }).then(r => r.json()).catch(() => null),
       ]);
+      if (rt?.ok) { setTdTasks(rt.tasks); setTdFalha(false); } else setTdFalha(true);
       if (!rf.ok) throw new Error(rf.error);
       if (rf.data?.v === 2) setPlano({ ...VAZIO, ...rf.data });
       if (re?.ok) setEventos(re.events.filter(e => e.date >= INICIO && e.date <= FIM));
@@ -223,6 +235,55 @@ export default function FeriasPage() {
 
   const dia = iso => plano.days[iso] ?? { note: "", items: [] };
 
+  // Atividades do dia = as criadas aqui + as do Todoist (abertas e as concluídas por aqui)
+  const itensDe = iso => {
+    const feitos = plano.tdFeitos ?? {};
+    const abertos = tdTasks.filter(t => t.iso === iso && !feitos[`${t.id}@${iso}`])
+      .map(t => ({ id: `td:${t.id}`, p: perDaHora(t.hora), t: (t.hora ? `${t.hora} · ` : "") + t.t, done: false, td: t }));
+    const concluidos = Object.entries(feitos).filter(([, f]) => f.iso === iso)
+      .map(([k, f]) => ({ id: `tdf:${k}`, p: f.p, t: f.t, done: true, td: f, chave: k }));
+    return [...dia(iso).items, ...abertos, ...concluidos];
+  };
+
+  const recarregarTd = async () => {
+    try {
+      const r = await fetch(`/api/routine/ferias/todoist?de=${INICIO}&ate=${FIM}`, { cache: "no-store" }).then(x => x.json());
+      if (r.ok) setTdTasks(r.tasks);
+    } catch {}
+  };
+  const postar = (url, body) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+    .then(r => r.json().then(j => { if (!r.ok || j.ok === false || j.error) throw new Error(j.error || "falhou"); return j; }));
+
+  // Marcar uma tarefa do Todoist aqui conclui no Todoist também
+  async function alternarTd(iso, i) {
+    if (!i.done) {
+      const t = i.td, chave = `${t.id}@${iso}`;
+      mudar(p => ({ ...p, tdFeitos: { ...(p.tdFeitos ?? {}), [chave]: { id: t.id, iso, t: i.t, p: i.p, rec: t.rec } } }));
+      setTdTasks(l => l.filter(x => x.id !== t.id));
+      try {
+        await postar("/api/tasks/complete", { taskId: t.id });
+        setTdFalha(false);
+        if (t.rec) setTimeout(recarregarTd, 1500); // a próxima vez pode cair nas férias
+      } catch {
+        mudar(p => { const f = { ...(p.tdFeitos ?? {}) }; delete f[chave]; return { ...p, tdFeitos: f }; });
+        setTdFalha(true); recarregarTd();
+      }
+      return;
+    }
+    const f = i.td;
+    if (f.rec) { window.alert("Essa tarefa se repete no Todoist. Para desfazer, desmarque por lá."); return; }
+    mudar(p => { const n = { ...(p.tdFeitos ?? {}) }; delete n[i.chave]; return { ...p, tdFeitos: n }; });
+    try { await postar("/api/tasks/reopen", { taskId: f.id }); setTdFalha(false); }
+    catch { setTdFalha(true); }
+    recarregarTd();
+  }
+  async function reagendarTd(t, iso) {
+    setTdTasks(l => l.map(x => x.id === t.id ? { ...x, iso } : x));
+    try { await postar("/api/tasks/reschedule", { taskId: t.id, dueDate: String(msDoDia(iso, t.hora)), timed: !!t.hora }); setTdFalha(false); }
+    catch { setTdFalha(true); recarregarTd(); }
+  }
+  const alternar = (iso, i) => i.td ? alternarTd(iso, i) : alternarItem(iso, i.id);
+
   function alternarItem(iso, id) {
     mudar(p => {
       const d = p.days[iso]; if (!d) return p;
@@ -262,10 +323,10 @@ export default function FeriasPage() {
 
   // ── Números ────────────────────────────────────────────────────────────────
   const grupos = useMemo(semanas, []);
-  const todos  = Object.values(plano.days).flatMap(d => d.items);
+  const todos  = DIAS.flatMap(itensDe);
   const feitos = todos.filter(i => i.done).length;
   const pct    = todos.length ? Math.round((feitos / todos.length) * 100) : 0;
-  const temPlano = iso => (plano.days[iso]?.items?.length ?? 0) > 0;
+  const temPlano = iso => itensDe(iso).length > 0;
   const planejados  = DIAS.filter(temPlano).length;
   const pendAbertas = plano.pend.filter(x => !x.done).length;
 
@@ -290,14 +351,14 @@ export default function FeriasPage() {
     strip.scrollTo({ left: el.offsetLeft - strip.clientWidth / 2 + el.clientWidth / 2, behavior: sel ? "smooth" : "auto" });
   }, [diaSel, loading, aba, sel, hojeLocal]);
 
-  const itensDoDia = iso => PERIODOS.flatMap(per => dia(iso).items.filter(i => i.p === per)).map(i => (
+  const itensDoDia = iso => PERIODOS.flatMap(per => itensDe(iso).filter(i => i.p === per)).map(i => (
     <span key={i.id} role="checkbox" aria-checked={i.done} tabIndex={0}
-      className={`${fe.item} ${i.done ? fe.itemDone : ""} ${arr?.kind === "item" && arr.id === i.id ? fe.itemArrastando : ""}`} style={{ "--c": PER[i.p].color }}
+      className={`${fe.item} ${i.td ? fe.itemTd : ""} ${i.done ? fe.itemDone : ""} ${arr?.kind === "item" && arr.id === i.id ? fe.itemArrastando : ""}`} style={{ "--c": PER[i.p].color }}
       onPointerDown={e => pressionarItem(e, iso, i)}
       onContextMenu={e => e.preventDefault()}
-      onClick={e => { e.stopPropagation(); if (ignorarClique.current) { ignorarClique.current = false; return; } alternarItem(iso, i.id); }}
-      onKeyDown={e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); e.stopPropagation(); alternarItem(iso, i.id); } }}
-      title={`${PER[i.p].label} · toque para marcar · segure e arraste para outro dia`}>
+      onClick={e => { e.stopPropagation(); if (ignorarClique.current) { ignorarClique.current = false; return; } alternar(iso, i); }}
+      onKeyDown={e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); e.stopPropagation(); alternar(iso, i); } }}
+      title={`${i.td ? "Todoist · " : ""}${PER[i.p].label} · toque para marcar · segure e arraste para outro dia`}>
       <i>{i.done ? "✓" : ""}</i>{i.t}
     </span>
   ));
@@ -325,7 +386,7 @@ export default function FeriasPage() {
   }
   // Atividade: no celular segura ~0,4 s para começar; no mouse basta arrastar
   function pressionarItem(e, iso, item) {
-    if (e.button > 0 || arrRef.current) return;
+    if (e.button > 0 || arrRef.current || String(item.id).startsWith("tdf:")) return;
     const ini = { x: e.clientX, y: e.clientY, mouse: e.pointerType === "mouse" };
     let timer = null;
     const limpar = () => {
@@ -352,6 +413,12 @@ export default function FeriasPage() {
   }
   function moverItem(id, from, to) {
     if (from === to) return;
+    if (String(id).startsWith("td:")) {
+      const t = tdTasks.find(x => x.id === id.slice(3)); if (!t) return;
+      reagendarTd(t, to);
+      mostrarAviso({ kind: "td", iso: to, from, task: t, text: t.t });
+      return;
+    }
     const origem = plano.days[from]; const idx = origem?.items.findIndex(i => i.id === id) ?? -1;
     if (idx < 0) return;
     const item = origem.items[idx];
@@ -384,6 +451,7 @@ export default function FeriasPage() {
   }
   function desfazerAviso() {
     const { iso, itemId, pend, idx } = aviso;
+    if (aviso.kind === "td") { reagendarTd({ ...aviso.task, iso }, aviso.from); mostrarAviso(null); return; }
     if (aviso.kind === "item") {
       const { from } = aviso;
       mudar(p => {
@@ -549,7 +617,7 @@ export default function FeriasPage() {
         <div className={fe.aviso} role="status">
           <p>“{aviso.text}” foi para <b>{DAY_ABR[isoToDate(aviso.iso).getDay()]} {isoToDate(aviso.iso).getDate()}/{isoToDate(aviso.iso).getMonth() + 1}</b></p>
           <div className={fe.avisoBtns}>
-            {PERIODOS.map(per => {
+            {aviso.kind !== "td" && PERIODOS.map(per => {
               const atual = plano.days[aviso.iso]?.items.find(i => i.id === aviso.itemId)?.p;
               return <button key={per} type="button" className={atual === per ? fe.avisoOn : ""} onClick={() => periodoDoAviso(per)}>{PER[per].label}</button>;
             })}
@@ -585,8 +653,8 @@ export default function FeriasPage() {
                 className={`${fe.ponto} ${temPlano(iso) ? fe.pontoPlano : ""} ${ESPECIAIS[iso] ? fe.pontoEsp : ""} ${TRABALHO.has(iso) ? fe.pontoTrab : ""} ${iso === hoje ? fe.pontoHoje : ""} ${iso < hoje ? fe.pontoPassou : ""}`} />
             ))}
           </div>
-          <span className={fe.sync} data-falha={falhaSalvar && !salvando ? "1" : undefined}>
-            {salvando ? "Salvando…" : falhaSalvar ? "Não salvou · tente de novo" : carregou.current && !erro ? "Salvo" : ""}
+          <span className={fe.sync} data-falha={(falhaSalvar || tdFalha) && !salvando ? "1" : undefined}>
+            {salvando ? "Salvando…" : falhaSalvar ? "Não salvou · tente de novo" : tdFalha ? "Todoist não respondeu" : carregou.current && !erro ? "Salvo" : ""}
           </span>
         </header>
 
@@ -645,7 +713,7 @@ export default function FeriasPage() {
                     const d = isoToDate(iso);
                     if (iso < INICIO || iso > FIM) return <span key={iso} className={fe.calOut}>{d.getDate()}</span>;
                     const v = viagemDe(iso);
-                    const its = dia(iso).items;
+                    const its = itensDe(iso);
                     const pers = PERIODOS.filter(p => its.some(i => i.p === p));
                     const tudoFeito = its.length > 0 && its.every(i => i.done);
                     const dow = (d.getDay() + 6) % 7;
@@ -686,7 +754,7 @@ export default function FeriasPage() {
                           {v && <span className={fe.viagemTag} style={{ "--v": v.cor }}>{v.nome}</span>}
                         </span>
                       )}
-                      {(info.items.length > 0 || evs.length > 0) ? (
+                      {(itensDe(iso).length > 0 || evs.length > 0) ? (
                         <span className={fe.items}>
                           {evs.map(e => <span key={`e${e.sheetRow}`} className={fe.evento}>{e.horario ? `${e.horario} · ` : ""}{e.activity}</span>)}
                           {itensDoDia(iso)}
@@ -702,7 +770,7 @@ export default function FeriasPage() {
             {aba !== "cal" && (
             <div className={fe.semanas}>
               {grupos.map(g => {
-                const nItens = g.dias.reduce((s, iso) => s + (plano.days[iso]?.items?.length ?? 0), 0);
+                const nItens = g.dias.reduce((s, iso) => s + itensDe(iso).length, 0);
                 return (
                   <section key={g.chave} className={fe.card}>
                     <div className={fe.semHead}>
@@ -716,7 +784,8 @@ export default function FeriasPage() {
                       const evs = evDoDia(iso);
                       const passado = iso < hoje;
                       const fds = d.getDay() === 0 || d.getDay() === 6;
-                      const vazio = info.items.length === 0 && evs.length === 0 && !ESPECIAIS[iso] && !viagemDe(iso) && !TRABALHO.has(iso);
+                      const nDia = itensDe(iso).length;
+                      const vazio = nDia === 0 && evs.length === 0 && !ESPECIAIS[iso] && !viagemDe(iso) && !TRABALHO.has(iso);
                       return (
                         <div key={iso} id={`d-${iso}`} data-drop-iso={iso} className={`${arr?.alvo === iso ? fe.alvo : ""} ${fe.day} ${passado ? fe.dayPast : ""} ${iso === hoje ? fe.dayToday : ""} ${fds ? fe.dayFds : ""}`}>
                           <div className={`${fe.date} ${ESPECIAIS[iso] ? fe.dateEsp : ""} ${TRABALHO.has(iso) ? fe.dateTrab : ""}`}>
@@ -732,7 +801,7 @@ export default function FeriasPage() {
                                 {viagemDe(iso) && <span className={fe.viagemTag} style={{ "--v": viagemDe(iso).cor }}>{viagemDe(iso).nome}</span>}
                               </span>
                             )}
-                            {(info.items.length > 0 || evs.length > 0) && (
+                            {(nDia > 0 || evs.length > 0) && (
                               <span className={fe.items}>
                                 {evs.map(e => (
                                   <span key={`e${e.sheetRow}`} className={fe.evento}>{e.horario ? `${e.horario} · ` : ""}{e.activity}</span>

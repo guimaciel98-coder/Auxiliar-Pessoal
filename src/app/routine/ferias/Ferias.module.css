@@ -155,6 +155,8 @@
 .itemDone { color: var(--faint); text-decoration: line-through; }
 .item { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
 .itemArrastando { opacity: .35; }
+.itemTd::after { content: "Todoist"; margin-left: 6px; font-size: 9.5px; font-weight: 700; letter-spacing: .02em; color: #db4c3f; opacity: .85; }
+.itemDone.itemTd::after { opacity: .45; }
 .itemDone i { background: var(--c); }
 .evento {
   display: inline-flex; align-items: center; height: 30px; padding: 0 12px; border-radius: 99px;
