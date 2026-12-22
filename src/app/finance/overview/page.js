@@ -70,7 +70,7 @@ function parsePrazo(prazo) {
  *   lostIncome  = soma dos ganhos com prazo (empréstimos) que JÁ encerraram ANTES deste mês
  *
  * poupancaRealBase já inclui o custo de todas as parcelas ativas e o
- * recebimento de todos os empréstimos confirmados agora. Conforme cada
+ * recebimento de todos os empréstimos (confirmados ou não). Conforme cada
  * parcela encerra, seu valorMensal é somado ao freed (sobra mais);
  * conforme cada empréstimo encerra, seu valor é subtraído (sobra menos).
  */
@@ -184,10 +184,10 @@ export default function OverviewPage() {
   const variaveis    = data?.gastos?.variaveis?.items ?? [];
   const compromissos = data?.compromissos?.items ?? [];
 
-  // Empréstimos confirmados com prazo — contam em ganhoTudo agora, mas deixam
-  // de contar na projeção a partir do mês em que o prazo encerra.
+  // Empréstimos com prazo — a base da projeção (ganhoTotal) soma todos, confirmados
+  // ou não, então todos precisam deixar de contar depois que o prazo encerra.
   const emprestimosComPrazo = (data?.ganhos?.items?.emprestimos ?? [])
-    .filter(e => e.confirmado && e.prazo);
+    .filter(e => e.prazo);
 
   // ── Saldo Disponível (variáveis) — definido antes de gastosAteMomento ────
   const varPrevTotal = data?.gastos?.variaveis?.previsaoTotal ?? variaveis.reduce((s,i) => s + (i.previsao||0), 0);
