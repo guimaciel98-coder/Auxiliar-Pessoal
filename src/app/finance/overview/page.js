@@ -8,6 +8,8 @@ import { fmtFin } from "@/lib/fmtFin";
 import FinanceOcultarBtn from "@/components/ui/FinanceOcultarBtn";
 import { KpisB, VarsB } from "./OverviewLeft";
 import { RightB, ProjectionPanel } from "./OverviewRight";
+import SimulacaoCasaNova from "./SimulacaoCasaNova";
+import { ajusteEvolucao, evolucaoAtual } from "@/lib/casaNova";
 
 // ── Formatadores ──────────────────────────────────────────────────────────────
 function budgetBarColor(pct) {
@@ -65,7 +67,7 @@ function parsePrazo(prazo) {
  * buildProjection — projeta poupança mês a mês até PROJ_FIM (dez/27).
  *
  * Fórmula por mês:
- *   mensal = poupancaRealBase + freed - lostIncome
+ *   mensal = poupancaRealBase + freed - lostIncome + ajusteMes(mês)
  *   freed       = soma das parcelas (gastos) que JÁ encerraram ANTES deste mês
  *   lostIncome  = soma dos ganhos com prazo (empréstimos) que JÁ encerraram ANTES deste mês
  *
@@ -73,11 +75,12 @@ function parsePrazo(prazo) {
  * recebimento de todos os empréstimos (confirmados ou não). Conforme cada
  * parcela encerra, seu valorMensal é somado ao freed (sobra mais);
  * conforme cada empréstimo encerra, seu valor é subtraído (sobra menos).
+ * ajusteMes é opcional: diferença daquele mês na simulação da Evolução de Obras.
  */
 // Último mês coberto pela projeção de poupança
 const PROJ_FIM = { mes: 12, ano: 2027 };
 
-function buildProjection(acumulado, poupancaRealBase, commitments, incomeCommitments = [], firstMonthValue = null) {
+function buildProjection(acumulado, poupancaRealBase, commitments, incomeCommitments = [], firstMonthValue = null, ajusteMes = () => 0) {
   const now   = new Date();
   // Começa do mês atual — ele ainda não fechou no histórico, então a projeção
   // precisa cobri-lo (senão fica um buraco entre o último mês fechado e o próximo)
@@ -109,7 +112,7 @@ function buildProjection(acumulado, poupancaRealBase, commitments, incomeCommitm
       // Mês atual usa a Poupança Real (o que realmente aconteceu até agora)
       running += firstMonthValue;
     } else {
-      running += poupancaRealBase + freed - lostIncome;
+      running += poupancaRealBase + freed - lostIncome + ajusteMes(month, year);
     }
     isFirst = false;
 
@@ -145,6 +148,11 @@ export default function OverviewPage() {
       .catch(() => {});
   }, []);
 
+  // Simulação da Evolução de Obras: rascunho = valores editados na tela e ainda não salvos
+  const [simLigada, setSimLigada]     = useState(true);
+  const [simRascunho, setSimRascunho] = useState(null);
+  const [simSalvando, setSimSalvando] = useState(false);
+
   // Detecta mobile para ajustes de padding/margens — sem afetar desktop
   const [isMobile, setIsMobile] = useState(false);
   useEffect(() => {
@@ -176,6 +184,32 @@ export default function OverviewPage() {
       showToast(`⚠ ${err.message}`);
     } finally {
       setSaving(false);
+    }
+  }
+
+  const simMeses = simRascunho ?? data?.casaNova ?? [];
+
+  function editarSimulacao(mes, valor) {
+    setSimRascunho(simMeses.map(m => (m.mes === mes ? { ...m, evolucao: valor } : m)));
+  }
+
+  async function salvarSimulacao() {
+    setSimSalvando(true);
+    try {
+      const res  = await fetch("/api/finance/casa-nova", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ meses: simMeses }),
+      });
+      const json = await res.json();
+      if (!json.ok) throw new Error(json.error);
+      await refetch(true);
+      setSimRascunho(null);
+      showToast("✓ Simulação salva");
+    } catch (err) {
+      showToast(`⚠ ${err.message}`);
+    } finally {
+      setSimSalvando(false);
     }
   }
 
@@ -263,6 +297,8 @@ export default function OverviewPage() {
   // Gráfico unificado: histórico + projeção num único dataset
   const mesAtualLabel = `${MES_NUM_ABBR[new Date().getMonth()]}/${String(new Date().getFullYear()).slice(2)}`;
 
+  const simAtiva = simLigada && simMeses.length > 0;
+
   const chartData = useMemo(() => {
     const map = new Map();
     historico.forEach(m => {
@@ -274,9 +310,12 @@ export default function OverviewPage() {
     if (poupancaMensalBase !== undefined || poupancaAcumulada) {
       // Só usa poupancaReal no primeiro mês quando há excedente nos gastos variáveis
       const firstMonthOverride = varRealTotal > varPrevTotal ? poupancaReal : null;
-      buildProjection(poupancaAcumulada, poupancaMensalBase, compromissos, emprestimosComPrazo, firstMonthOverride).forEach(d => {
+      const projetar = (ajuste) => buildProjection(poupancaAcumulada, poupancaMensalBase, compromissos, emprestimosComPrazo, firstMonthOverride, ajuste);
+      const semSim = projetar();
+      const comSim = simAtiva ? projetar(ajusteEvolucao(simMeses, evolucaoAtual(data?.gastos?.fixos?.items))) : semSim;
+      comSim.forEach((d, i) => {
         const e = map.get(d.mes);
-        map.set(d.mes, { ...(e ?? { mes: d.mes }), projecao: d.projecao });
+        map.set(d.mes, { ...(e ?? { mes: d.mes }), projecao: d.projecao, ...(simAtiva && { semSim: semSim[i].projecao }) });
       });
     }
 
@@ -285,11 +324,15 @@ export default function OverviewPage() {
     const historicoEntries = Array.from(map.values()).filter(e => e.historico !== undefined);
     if (historicoEntries.length > 0 && poupancaAcumulada) {
       const last = historicoEntries[historicoEntries.length - 1];
-      map.set(last.mes, { ...last, projecao: poupancaAcumulada });
+      map.set(last.mes, { ...last, projecao: poupancaAcumulada, ...(simAtiva && { semSim: poupancaAcumulada }) });
     }
 
     return Array.from(map.values());
-  }, [historico, poupancaAcumulada, summary.ganhoTudo, varPrevTotal, varRealTotal, gastosParcelasMes, poupancaMensalBase, compromissos, emprestimosComPrazo, data]);
+  }, [historico, poupancaAcumulada, summary.ganhoTudo, varPrevTotal, varRealTotal, gastosParcelasMes, poupancaMensalBase, compromissos, emprestimosComPrazo, data, simAtiva, simMeses]);
+
+  const ultimoMes = chartData[chartData.length - 1];
+  const simFim = simAtiva && ultimoMes?.semSim !== undefined
+    ? { mes: ultimoMes.mes, com: ultimoMes.projecao, sem: ultimoMes.semSim } : null;
 
   // ── Coluna direita: valores compartilhados pelas versões B/C ──────────────
   const rightCycle = (() => {
@@ -378,7 +421,8 @@ export default function OverviewPage() {
         </div>
       </header>
 
-      {loading && <div className={styles.loading}>Carregando...</div>}
+      {/* Ao salvar a simulação, a tela continua visível enquanto os dados recarregam */}
+      {loading && !simSalvando && <div className={styles.loading}>Carregando...</div>}
 
       {error && !loading && (
         <div className={styles.errorCard}>
@@ -388,7 +432,7 @@ export default function OverviewPage() {
         </div>
       )}
 
-      {!loading && !error && data && (
+      {(!loading || simSalvando) && !error && data && (
         <div className={styles.body}>
 
           {/* ════ Coluna esquerda ════ */}
@@ -420,7 +464,14 @@ export default function OverviewPage() {
 
           {/* ════ Projeção de poupança — largura toda ════ */}
           <div style={{ gridColumn: "1 / -1", padding: isMobile ? "0 16px 100px" : "0 24px 80px 28px" }}>
-            <ProjectionPanel chartData={chartData} mesAtualLabel={mesAtualLabel} height={isMobile ? 240 : 320} fmtShort={fmtShort} />
+            <ProjectionPanel chartData={chartData} mesAtualLabel={mesAtualLabel} height={isMobile ? 240 : 320} fmtShort={fmtShort} comparar={simAtiva}>
+              <SimulacaoCasaNova
+                fmt={fmt} hidden={hideNumbers} meses={simMeses} fim={simFim}
+                ligada={simLigada} onLigar={setSimLigada} onEditar={editarSimulacao}
+                alterada={simRascunho !== null} salvando={simSalvando}
+                onSalvar={salvarSimulacao} onDescartar={() => setSimRascunho(null)}
+              />
+            </ProjectionPanel>
           </div>
 
         </div>

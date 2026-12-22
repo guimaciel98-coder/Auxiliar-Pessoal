@@ -53,11 +53,13 @@ function Projection({ chartData, mesAtualLabel, height = 200, wide = false, meta
     if (!active || !payload?.length) return null;
     const h = payload.find(p => p.dataKey === "historico" && p.value != null);
     const pj = payload.find(p => p.dataKey === "projecao" && p.value != null);
+    const ss = payload.find(p => p.dataKey === "semSim" && p.value != null);
     return (
       <div style={{ ...TOOLTIP, padding: "10px 14px" }}>
         <div style={{ color: "rgba(255,255,255,0.5)", fontSize: 11.5, marginBottom: 4, textTransform: "capitalize" }}>{label}</div>
         {h  && <div style={{ color: "#34d399", fontWeight: 800, fontSize: 15 }}>{brl(h.value)} <span style={{ fontSize: 11, fontWeight: 600, color: "rgba(255,255,255,0.45)" }}>guardado</span></div>}
         {pj && !h && <div style={{ color: "#7dd3fc", fontWeight: 800, fontSize: 15 }}>{brl(pj.value)} <span style={{ fontSize: 11, fontWeight: 600, color: "rgba(255,255,255,0.45)" }}>previsto</span></div>}
+        {ss && !h && <div style={{ color: "rgba(255,255,255,0.6)", fontWeight: 700, fontSize: 12.5, marginTop: 2 }}>{brl(ss.value)} <span style={{ fontSize: 11, fontWeight: 600, color: "rgba(255,255,255,0.45)" }}>com os valores de hoje</span></div>}
       </div>
     );
   };
@@ -79,6 +81,7 @@ function Projection({ chartData, mesAtualLabel, height = 200, wide = false, meta
         )}
         <ReferenceLine x={mesAtualLabel} stroke="rgba(255,255,255,0.3)" strokeDasharray="3 3"
           label={{ value: "hoje", position: "top", fontSize: 11, fontWeight: 700, fill: "rgba(255,255,255,0.6)" }} />
+        <Area type="monotone" dataKey="semSim" stroke="rgba(255,255,255,0.4)" strokeWidth={1.5} strokeDasharray="2 4" fill="none" dot={false} activeDot={false} connectNulls={false} />
         <Area type="monotone" dataKey="projecao" stroke="#38bdf8" strokeWidth={2.5} strokeDasharray="7 5" fill="url(#rProj)" dot={false} connectNulls={false}
           activeDot={{ r: 6, fill: "#38bdf8", stroke: "#07080c", strokeWidth: 3 }} />
         <Area type="monotone" dataKey="historico" stroke="#34d399" strokeWidth={3} fill="url(#rHist)" connectNulls={false} filter="url(#rGlow)"
@@ -146,16 +149,17 @@ export function RightB(p) {
 }
 
 // ── Projeção de poupança (painel de largura toda, abaixo das colunas) ─────────
-export function ProjectionPanel({ chartData, mesAtualLabel, height = 280, meta, fmtShort }) {
+export function ProjectionPanel({ chartData, mesAtualLabel, height = 280, meta, fmtShort, comparar = false, children }) {
   return (
     <div className={rs.panel}>
       <div className={rs.projHead}>
         <div>
           <span className={rs.projTitle}>Projeção de poupança</span>
         </div>
-        <span className={rs.key}><i style={{ background: "#34d399" }} />Guardado <i className={rs.dash} />Previsto{meta > 0 && <><i className={rs.goal} />Meta</>}</span>
+        <span className={rs.key}><i style={{ background: "#34d399" }} />Guardado <i className={rs.dash} />Previsto{comparar && <><i className={rs.dashHoje} />Com valores de hoje</>}{meta > 0 && <><i className={rs.goal} />Meta</>}</span>
       </div>
       <Projection chartData={chartData} mesAtualLabel={mesAtualLabel} height={height} wide meta={meta} />
+      {children}
     </div>
   );
 }

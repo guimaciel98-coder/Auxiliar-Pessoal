@@ -6,8 +6,8 @@ export const dynamic = "force-dynamic";
 // Cache server-side por 90s — evita estourar a cota de leituras do Sheets (60 req/min)
 const getCachedFinancialData = unstable_cache(
   fetchFinancialData,
-  ["finance-data"],
-  { revalidate: 90 }
+  ["finance-data-v3"], // mudou o formato dos dados? troque a versão
+  { revalidate: 90, tags: ["finance-data"] }
 );
 
 export async function GET(req) {

@@ -10,6 +10,7 @@
  *  App_Parcelas         A:Nome  | B:Desc | C:ValorTotal | D:ValorMensal |
  *                       E:TotalParc | F:ParcelasPagas | G:DataInicio | H:Ativo | I:Auto
  *  App_Lancamentos      A:Data  | B:Desc | C:Categoria | D:Valor
+ *  App_Casa_Nova        A:Mes (MM/AAAA) | B:EvolucaoObras (simulação)
  */
 
 import { getSheetsClient, getSpreadsheetId } from "./googleSheets";
@@ -40,7 +41,7 @@ export async function fetchFinancialData() {
   const sheets        = await getSheetsClient();
   const spreadsheetId = getSpreadsheetId();
 
-  const [fixosRes, variaveisRes, ganhosRes, poupancaRes, parcelasRes, configRes, lancRes] = await Promise.all([
+  const [fixosRes, variaveisRes, ganhosRes, poupancaRes, parcelasRes, configRes, lancRes, casaNovaRes] = await Promise.all([
     sheets.spreadsheets.values.get({ spreadsheetId, range: "'App_Gastos_Fixos'!A2:F500" }), // F = Auto
     sheets.spreadsheets.values.get({ spreadsheetId, range: "'App_Gastos_Variaveis'!A2:E500" }),
     sheets.spreadsheets.values.get({ spreadsheetId, range: "'App_Ganhos'!A2:E500" }),
@@ -48,6 +49,7 @@ export async function fetchFinancialData() {
     sheets.spreadsheets.values.get({ spreadsheetId, range: "'App_Parcelas'!A2:I300" }).catch(() => ({ data: { values: [] } })),
     sheets.spreadsheets.values.get({ spreadsheetId, range: "'App_Config'!A1:B20" }).catch(() => ({ data: { values: [] } })),
     sheets.spreadsheets.values.get({ spreadsheetId, range: "'App_Lancamentos'!A2:E9999" }).catch(() => ({ data: { values: [] } })),
+    sheets.spreadsheets.values.get({ spreadsheetId, range: "'App_Casa_Nova'!A2:B61" }).catch(() => ({ data: { values: [] } })),
   ]);
 
   // ── Ciclo do cartão: lê ciclo_inicio e melhor_dia_compra do App_Config ──────
@@ -222,6 +224,11 @@ export async function fetchFinancialData() {
     commitItems.push({ descricao: nome, prazo, valorMensal, totalRestante, auto, totalParc, pagasParc, dataInicio });
   }
 
+  // ── Simulação da Casa Nova (App_Casa_Nova) ───────────────────────────────────
+  const casaNova = (casaNovaRes.data.values ?? [])
+    .map(row => ({ mes: String(row[0] ?? "").trim(), evolucao: parseNum(row[1]) }))
+    .filter(m => /^\d{2}\/\d{4}$/.test(m.mes));
+
   // ── Summary ──────────────────────────────────────────────────────────────────
   const gastosBudget = fixos.previsaoTotal + variaveis.previsaoTotal;
 
@@ -261,6 +268,7 @@ export async function fetchFinancialData() {
       items:         commitItems,
       totalRestante: commitItems.reduce((s, c) => s + c.totalRestante, 0),
     },
+    casaNova,
     config: { melhorDiaCompra, cicloInicio },
   };
 }
