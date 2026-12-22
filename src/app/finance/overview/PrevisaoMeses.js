@@ -21,12 +21,12 @@ export default function PrevisaoMeses({ fmt, hidden, meses, evolucao, evolucaoHo
   return (
     <div className={s.caixa}>
       <button type="button" className={s.abre} aria-expanded={aberta} aria-controls="previsao-meses" onClick={alternar}>
-        Mês a mês
+        Evolução de obras, mês a mês
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
       </button>
       <table id="previsao-meses" className={s.lista} hidden={!aberta}>
         <thead>
-          <tr><th scope="col">Mês</th><th scope="col">Evolução de obras</th><th scope="col">Sobra no mês</th><th scope="col">Poupança</th></tr>
+          <tr><th scope="col">Mês</th><th scope="col">Evolução de obras</th></tr>
         </thead>
         <tbody>
           {meses.map(m => {
@@ -46,8 +46,6 @@ export default function PrevisaoMeses({ fmt, hidden, meses, evolucao, evolucaoHo
                     <span className={s.fixo}>{fmt(editavel ? Number(valor) : evolucaoHoje)}</span>
                   )}
                 </td>
-                <td className={m.sobra < 0 ? s.negativo : s.positivo}>{!hidden && m.sobra > 0 ? "+" : ""}{fmt(m.sobra)}</td>
-                <td className={m.projecao < 0 ? s.negativo : s.poupanca}>{fmt(m.projecao)}</td>
               </tr>
             );
           })}

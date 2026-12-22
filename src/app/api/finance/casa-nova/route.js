@@ -1,10 +1,8 @@
 import { revalidateTag } from "next/cache";
 import { getSheetsClient, getSpreadsheetId } from "@/lib/googleSheets";
+import { gravacoesEvolucao } from "@/lib/evolucaoSheet";
 
 export const dynamic = "force-dynamic";
-
-// Evolução de Obras prevista: A=Mes (MM/AAAA) | B=EvolucaoObras
-const SHEET = "App_Casa_Nova";
 
 // POST — grava só os meses alterados. Body: { meses: [{ mes, evolucao }] }
 export async function POST(req) {
@@ -20,14 +18,10 @@ export async function POST(req) {
 
     const sheets        = await getSheetsClient();
     const spreadsheetId = getSpreadsheetId();
-    const res    = await sheets.spreadsheets.values.get({ spreadsheetId, range: `'${SHEET}'!A2:A61` });
-    const linhas = (res.data.values ?? []).map(r => String(r[0] ?? "").trim());
-
-    const data = alterados.map(m => {
-      const i = linhas.indexOf(m.mes);
-      if (i === -1) throw new Error(`Mês ${m.mes} não está na aba ${SHEET}`);
-      return { range: `'${SHEET}'!B${i + 2}`, values: [[m.evolucao]] };
-    });
+    const { data, faltando } = await gravacoesEvolucao(sheets, spreadsheetId, alterados);
+    if (faltando.length) {
+      return Response.json({ ok: false, error: `Mês sem previsão na planilha: ${faltando.join(", ")}` }, { status: 404 });
+    }
     await sheets.spreadsheets.values.batchUpdate({
       spreadsheetId,
       requestBody: { valueInputOption: "RAW", data },

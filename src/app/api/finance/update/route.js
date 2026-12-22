@@ -1,4 +1,7 @@
+import { revalidateTag } from "next/cache";
 import { getSheetsClient, getSpreadsheetId } from "@/lib/googleSheets";
+import { ehEvolucao, mesDosGastos } from "@/lib/casaNova";
+import { gravacoesEvolucao } from "@/lib/evolucaoSheet";
 
 export const dynamic = "force-dynamic";
 
@@ -35,6 +38,18 @@ export async function PATCH(req) {
       if (type === "fixo" && campos.real !== undefined) updates.push({ range: `'${tab}'!D${row}`, values: [[campos.real]] });
       if (type === "fixo" && campos.auto !== undefined) updates.push({ range: `'${tab}'!F${row}`, values: [[campos.auto ? "TRUE" : "FALSE"]] });
 
+      // Evolução de Obras: o valor salvo aqui passa a valer também na projeção do mês
+      // (mês sem linha na previsão não precisa: a projeção já usa o valor de Gastos).
+      if (type === "fixo" && campos.real !== undefined && ehEvolucao(rows[idx][0], rows[idx][1])) {
+        const cfg = await sheets.spreadsheets.values.get({ spreadsheetId: ssId, range: "'App_Config'!A1:B20" })
+          .catch(() => ({ data: { values: [] } }));
+        const ref  = (cfg.data.values ?? []).find(r => String(r[0] ?? "").trim().toLowerCase() === "mes_referencia")?.[1];
+        const brt  = new Date(Date.now() - 3 * 3600 * 1000);
+        const mes  = mesDosGastos(ref, { mes: brt.getUTCMonth() + 1, ano: brt.getUTCFullYear() });
+        const { data } = await gravacoesEvolucao(sheets, ssId, [{ mes, evolucao: campos.real }]);
+        updates.push(...data);
+      }
+
       // Variável renomeada: os lançamentos guardam o nome da categoria (col C), então
       // renomeia neles também — senão o gasto do item zera (ex.: "Outros (Disponível)" → "Outros").
       const novoNome = String(campos.nome ?? "").trim();
@@ -55,6 +70,7 @@ export async function PATCH(req) {
           requestBody: { valueInputOption: "USER_ENTERED", data: updates.slice(i, i + 500) },
         });
       }
+      revalidateTag("finance-data");
       return Response.json({ ok: true });
     }
 

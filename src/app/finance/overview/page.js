@@ -9,7 +9,7 @@ import FinanceOcultarBtn from "@/components/ui/FinanceOcultarBtn";
 import { KpisB, VarsB } from "./OverviewLeft";
 import { RightB, ProjectionPanel } from "./OverviewRight";
 import PrevisaoMeses from "./PrevisaoMeses";
-import { ajusteEvolucao, chaveMes, evolucaoAtual } from "@/lib/casaNova";
+import { ajusteEvolucao, chaveMes, evolucaoAtual, inicioDaProjecao } from "@/lib/casaNova";
 
 // ── Formatadores ──────────────────────────────────────────────────────────────
 function budgetBarColor(pct) {
@@ -80,12 +80,11 @@ function parsePrazo(prazo) {
 // Último mês coberto pela projeção de poupança
 const PROJ_FIM = { mes: 12, ano: 2027 };
 
-function buildProjection(acumulado, poupancaRealBase, commitments, incomeCommitments = [], firstMonthValue = null, ajusteMes = () => 0) {
+function buildProjection(acumulado, poupancaRealBase, commitments, incomeCommitments = [], firstMonthValue = null, ajusteMes = () => 0, ultimoFechado = null) {
   const now   = new Date();
-  // Começa do mês atual — ele ainda não fechou no histórico, então a projeção
-  // precisa cobri-lo (senão fica um buraco entre o último mês fechado e o próximo)
-  let   month = now.getMonth() + 1;
-  let   year  = now.getFullYear();
+  // Começa do mês atual, que ainda não está no histórico. Se ele já foi fechado,
+  // começa do seguinte (senão o mês fechado seria contado duas vezes).
+  let { mes: month, ano: year } = inicioDaProjecao(ultimoFechado, { mes: now.getMonth() + 1, ano: now.getFullYear() });
   let   running = acumulado;
   const result  = [];
   let   isFirst = true;
@@ -119,7 +118,6 @@ function buildProjection(acumulado, poupancaRealBase, commitments, incomeCommitm
       mes:      `${MES_NUM_ABBR[month - 1]}/${String(year).slice(2)}`,
       chave:    chaveMes(month, year),
       projecao: Math.round(running),
-      sobra:    Math.round(sobra),
     });
     month++;
     if (month > 12) { month = 1; year++; }
@@ -317,8 +315,9 @@ export default function OverviewPage() {
     // Só usa poupancaReal no primeiro mês quando há excedente nos gastos variáveis
     const firstMonthOverride = varRealTotal > varPrevTotal ? poupancaReal : null;
     const ajuste = ajusteEvolucao(evolucaoMeses, evolucaoHoje);
-    return buildProjection(poupancaAcumulada, poupancaMensalBase, compromissos, emprestimosComPrazo, firstMonthOverride, ajuste);
-  }, [poupancaAcumulada, poupancaMensalBase, poupancaReal, varPrevTotal, varRealTotal, compromissos, emprestimosComPrazo, evolucaoMeses, evolucaoHoje]);
+    const ultimoFechado = parsePrazo(historico.filter(m => m.atingido).at(-1)?.mes);
+    return buildProjection(poupancaAcumulada, poupancaMensalBase, compromissos, emprestimosComPrazo, firstMonthOverride, ajuste, ultimoFechado);
+  }, [historico, poupancaAcumulada, poupancaMensalBase, poupancaReal, varPrevTotal, varRealTotal, compromissos, emprestimosComPrazo, evolucaoMeses, evolucaoHoje]);
 
   const chartData = useMemo(() => {
     const map = new Map();
