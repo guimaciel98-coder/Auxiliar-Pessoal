@@ -301,14 +301,14 @@ export default function FeriasPage() {
 
   const dia = iso => plano.days[iso] ?? { note: "", items: [] };
 
-  // Atividades do dia = as criadas aqui + as do Todoist (abertas e as concluídas por aqui)
+  // Atividades do dia = as do Todoist (abertas e as concluídas por aqui) sempre antes das criadas aqui
   const itensDe = iso => {
     const feitos = plano.tdFeitos ?? {};
     const abertos = tdTasks.filter(t => t.iso === iso && !feitos[`${t.id}@${iso}`])
       .map(t => ({ id: `td:${t.id}`, p: perDaHora(t.hora), t: (t.hora ? `${t.hora} · ` : "") + t.t, done: false, td: t }));
     const concluidos = Object.entries(feitos).filter(([, f]) => f.iso === iso)
       .map(([k, f]) => ({ id: `tdf:${k}`, p: f.p, t: f.t, done: true, td: f, chave: k }));
-    return [...dia(iso).items, ...abertos, ...concluidos];
+    return [...abertos, ...concluidos, ...dia(iso).items];
   };
 
   const recarregarTd = async () => {
