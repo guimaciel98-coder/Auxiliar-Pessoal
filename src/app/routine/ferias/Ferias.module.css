@@ -430,7 +430,6 @@
 .calLeg { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 12px 4px 0; font-size: 12.5px; color: var(--muted); }
 .calLeg span { display: inline-flex; align-items: center; gap: 6px; }
 .calLeg i { width: 14px; height: 6px; border-radius: 3px; }
-.calLeg a { color: var(--sea); font-weight: 700; text-decoration: none; margin-left: 4px; }
 .calDia { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; padding: 16px 6px 4px; border-top: 1px solid var(--line); }
 .calDiaTop { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .calDiaTop h3 { font-size: 20px; font-weight: 500; color: var(--ink); }

@@ -37,7 +37,7 @@ const TRABALHO = new Set(["2026-12-21", "2026-12-22", "2026-12-23", "2026-12-28"
 
 // Viagens e bate-voltas (faixa colorida no calendário)
 const VIAGENS = [
-  { de: "2027-01-07", ate: "2027-01-10", nome: "Viagem Litoral Norte", e: "🌊", cor: "#2a9d8f", url: "https://claude.ai/artifact/T4PHV8PFkowfM8v5JZUEsj" },
+  { de: "2027-01-07", ate: "2027-01-10", nome: "Viagem Litoral Norte", e: "🌊", cor: "#2a9d8f" },
   { de: "2027-01-13", ate: "2027-01-13", nome: "Bate-volta Paranapiacaba", e: "🚂", cor: "#c08a52" },
   { de: "2027-01-15", ate: "2027-01-15", nome: "Bate-volta Atibaia", e: "⛰️", cor: "#c08a52" },
 ];
@@ -868,8 +868,7 @@ export default function FeriasPage() {
                   <span><i className={fe.legTrab} />Trabalho</span>
                   <span><i className={fe.legFer} />Feriado</span>
                   {VIAGENS.map(v => (
-                    <span key={v.de}><i style={{ background: v.cor }} />{v.nome} · {fmtCurto(v.de, v.ate)}
-                      {v.url && <a href={v.url} target="_blank" rel="noopener noreferrer">ver roteiro ↗</a>}</span>
+                    <span key={v.de}><i style={{ background: v.cor }} />{v.nome} · {fmtCurto(v.de, v.ate)}</span>
                   ))}
                 </div>
 
