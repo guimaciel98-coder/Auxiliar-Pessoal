@@ -1,5 +1,12 @@
 /* Previsão mês a mês (abaixo do gráfico de projeção). Evitar nomes usados pelo finance-theme.css. */
 .caixa { margin-top: 14px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.07); }
+.abre { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; max-width: 760px; min-height: 44px; padding: 0; font-size: 14px; font-weight: 700; color: #fff; text-align: left; background: none; border: none; cursor: pointer; }
+.abre svg { color: rgba(255,255,255,0.6); transition: transform 0.2s ease-out; }
+.abre[aria-expanded="true"] svg { transform: rotate(180deg); }
+.abre:hover svg { color: #fff; }
+.abre:focus-visible { outline: 2px solid #7dd3fc; outline-offset: 2px; border-radius: 6px; }
+.lista[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .abre svg { transition: none; } }
 .lista { width: 100%; max-width: 760px; border-collapse: collapse; table-layout: fixed; font-size: 14px; font-variant-numeric: tabular-nums; }
 .lista th, .lista td { padding: 6px 0; text-align: right; white-space: nowrap; }
 .lista th:first-child { width: 18%; text-align: left; font-weight: 600; color: rgba(255,255,255,0.75); }
