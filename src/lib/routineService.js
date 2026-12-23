@@ -455,18 +455,26 @@ export async function fetchWeekRoutine() {
 /**
  * fetchSpecialAgenda()
  * Lê "App_Eventos" na planilha de rotina.
- * Colunas: A=Data(DD/MM/YYYY) | B=Evento | C=Tipo(opcional)
+ * Colunas: A=Data(DD/MM/YYYY) | B=Evento | C=Tipo | D=Horário | E=Data fim | F=Lugar | G=Observação
+ * Linha com evento e sem data = ideia da lista "Quero fazer".
+ * Devolve { events, ideias }.
  */
 export async function fetchSpecialAgenda() {
   try {
     const sheets = await getSheetsClient();
     const res    = await sheets.spreadsheets.values.get({
       spreadsheetId: ROUTINE_SPREADSHEET_ID,
-      range:         "'App_Eventos'!A2:D500",
+      range:         "'App_Eventos'!A2:G",
     });
 
     const rows  = res.data.values ?? [];
     const today = new Date(); today.setHours(0, 0, 0, 0);
+
+    const ideias = rows
+      .map((r, idx) => (!r[0]?.trim() && r[1]?.trim())
+        ? { sheetRow: idx + 2, activity: r[1].trim(), tipo: r[2]?.trim() || null, lugar: r[5]?.trim() || null, nota: r[6]?.trim() || null }
+        : null)
+      .filter(Boolean);
 
     // map ANTES do filter para preservar o idx real da planilha
     const events = rows
@@ -486,6 +494,11 @@ export async function fetchSpecialAgenda() {
         }
         date.setHours(0, 0, 0, 0);
 
+        // Data fim (opcional): só vale se for uma data completa e não vier antes do início
+        const f       = (r[4] ?? "").trim().split("/").map(Number);
+        const fim     = f.length === 3 && !f.some(isNaN) ? new Date(f[2], f[1] - 1, f[0]) : date;
+        const dateEnd = fim > date ? fim : date;
+
         const daysFromNow = Math.round((date - today) / 86400000);
         const weekday     = date.toLocaleDateString("pt-BR", { weekday: "long" });
         const dateLabel   = date.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
@@ -494,11 +507,14 @@ export async function fetchSpecialAgenda() {
         return {
           sheetRow:    idx + 2, // idx real da resposta da API → linha correta na planilha
           date:        date.toISOString().slice(0, 10),
+          dateEnd:     dateEnd.toISOString().slice(0, 10),
           dateLabel,
           weekday,
           activity:    r[1].trim(),
           tipo:        r[2]?.trim() || null,
           horario:     r[3]?.trim() || null,
+          lugar:       r[5]?.trim() || null,
+          nota:        r[6]?.trim() || null,
           daysFromNow,
           isPast:      daysFromNow < 0,
           isToday:     daysFromNow === 0,
@@ -510,9 +526,9 @@ export async function fetchSpecialAgenda() {
       .filter(Boolean)
       .sort((a, b) => a.daysFromNow - b.daysFromNow);
 
-    return events;
+    return { events, ideias };
   } catch (e) {
-    if (e.message?.includes("Unable to parse range") || String(e.code) === "400") return [];
+    if (e.message?.includes("Unable to parse range") || String(e.code) === "400") return { events: [], ideias: [] };
     throw e;
   }
 }

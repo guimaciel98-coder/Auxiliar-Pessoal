@@ -13,8 +13,8 @@ export async function GET(req) {
 
   if (searchParams.get("agenda") === "1") {
     try {
-      const events = await fetchSpecialAgenda();
-      return Response.json({ ok: true, events });
+      const { events, ideias } = await fetchSpecialAgenda();
+      return Response.json({ ok: true, events, ideias });
     } catch (e) {
       return Response.json({ ok: false, error: e.message }, { status: 500 });
     }

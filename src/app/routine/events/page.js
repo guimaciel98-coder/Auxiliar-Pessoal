@@ -6,68 +6,19 @@ import ModuleHeader from "@/components/ui/ModuleHeader";
 import ex from "../../finance/expenses/Expenses.module.css";
 import rt from "../RoutineDay.module.css";
 import ev from "./Events.module.css";
+import AnoView from "./AnoView";
+import { MES_ABR, toISO, isoToDate, addDays, diffDias, periodo, getHolidays, folgasLongas } from "@/lib/eventosCalendario";
+import { TIPO_OPTIONS, HOLIDAY_COLOR, tipoColor } from "./tipos";
 
 // ── Helpers de data ──────────────────────────────────────────────────────────
 const DAY_ABR = ["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"];
-const MES_ABR = ["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"];
-
-function toISO(d) { return d.toISOString().slice(0, 10); }
-function addDays(d, n) { const r = new Date(d); r.setDate(d.getDate() + n); return r; }
 function startOfWeek(d) { // segunda-feira
   const r = new Date(d); r.setHours(0,0,0,0);
   const dow = r.getDay(); // 0=dom
   r.setDate(r.getDate() - (dow === 0 ? 6 : dow - 1));
   return r;
 }
-function isoToDate(iso) { const [y,m,d] = iso.split("-").map(Number); return new Date(y, m - 1, d); }
-function emDias(n) { return n === 0 ? "hoje" : n === 1 ? "amanhã" : `em ${n} dias`; }
-
-// ── Feriados SP com nomes ────────────────────────────────────────────────────
-function calcEaster(year) {
-  const a=year%19,b=Math.floor(year/100),c=year%100,d=Math.floor(b/4),e=b%4;
-  const f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3);
-  const h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4;
-  const l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451);
-  const month=Math.floor((h+l-7*m+114)/31),day=((h+l-7*m+114)%31)+1;
-  return new Date(year,month-1,day);
-}
-function getHolidays(year) {
-  const iso=(m,d)=>`${year}-${String(m).padStart(2,"0")}-${String(d).padStart(2,"0")}`;
-  const fixed = [
-    [iso(1, 1),  "Confraternização Universal"],
-    [iso(1,25),  "Aniversário de São Paulo"],
-    [iso(4,21),  "Tiradentes"],
-    [iso(5, 1),  "Dia do Trabalho"],
-    [iso(7, 9),  "Revolução Constitucionalista"],
-    [iso(9, 7),  "Independência do Brasil"],
-    [iso(10,12), "Nossa Senhora Aparecida"],
-    [iso(11, 2), "Finados"],
-    [iso(11,15), "Proclamação da República"],
-    [iso(11,20), "Consciência Negra"],
-    [iso(12,25), "Natal"],
-  ];
-  const easter = calcEaster(year);
-  const easterISO = d => { const x=new Date(easter); x.setDate(easter.getDate()+d); return toISO(x); };
-  const mobile = [
-    [easterISO(-48), "Carnaval — Segunda-feira"],
-    [easterISO(-47), "Carnaval — Terça-feira"],
-    [easterISO( -2), "Sexta-feira da Paixão"],
-    [easterISO( 60), "Corpus Christi"],
-  ];
-  const map = {};
-  for (const [k, v] of [...fixed, ...mobile]) map[k] = v;
-  return map;
-}
-
-// ── Tipos / cores ────────────────────────────────────────────────────────────
-const TIPO_OPTIONS = ["família","trabalho","saúde","social","lazer","pessoal","viagem","médico","outro"];
-const TIPO_COLOR = {
-  "família":  "#fbbf24", "trabalho": "#38bdf8", "saúde":   "#34d399",
-  "social":   "#a78bfa", "lazer":    "#22d3ee", "pessoal": "#cbd5e1",
-  "viagem":   "#fb923c", "médico":   "#fb7185", "outro":   "#9ca3af",
-};
-const HOLIDAY_COLOR = "#f472b6";
-function tipoColor(t) { return TIPO_COLOR[(t||"").toLowerCase()] ?? "#9ca3af"; }
+function emDias(n) { return n < 0 ? "agora" : n === 0 ? "hoje" : n === 1 ? "amanhã" : `em ${n} dias`; }
 
 function fmtHora(h) {
   if (!h) return null;
@@ -76,61 +27,102 @@ function fmtHora(h) {
   return `${m[1]}h${m[2] !== "00" ? m[2] : ""}`;
 }
 
+const isoParaBR = iso => iso ? iso.split("-").reverse().join("/") : "";
+const FORM_VAZIO = { evento:"", tipo:"", horario:"", data:"", dataFim:"", lugar:"", nota:"", ideia:false };
+
+// Link do campo "lugar": abre direto se for um endereço da internet; senão, procura no mapa
+function lugarHref(lugar) {
+  const l = lugar.trim();
+  if (/^https?:\/\//i.test(l)) return l;
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(l)}`;
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 export default function EventosPage() {
   const [events,  setEvents]  = useState([]);
+  const [ideias,  setIdeias]  = useState([]);   // lista "Quero fazer" (sem data)
   const [loading, setLoading] = useState(true);
+  const [erro,    setErro]    = useState(null);
   const [modal,   setModal]   = useState(null);
-  const [form,    setForm]    = useState({ evento:"", tipo:"", horario:"", data:"" });
+  const [form,    setForm]    = useState(FORM_VAZIO);
+  const [formErro, setFormErro] = useState(null);
+  const [confirma, setConfirma] = useState(false); // segundo toque para excluir
   const [saving,  setSaving]  = useState(false);
   const [toast,   setToast]   = useState(null);
-  const [tab,     setTab]     = useState("agenda"); // "agenda" | "feriados"
+  const [tab,     setTab]     = useState("ano"); // "ano" | "agenda" | "feriados"
+  // Em dezembro já abre no ano que vem, que é o que se está planejando
+  const [ano,     setAno]     = useState(() => { const d = new Date(); return d.getFullYear() + (d.getMonth() === 11 ? 1 : 0); });
 
   function showToast(msg) { setToast(msg); setTimeout(()=>setToast(null), 2500); }
 
-  const reload = useCallback(() => {
-    setLoading(true);
-    fetch("/api/routine?agenda=1", { cache:"no-store" })
-      .then(r=>r.json())
-      .then(d=>{ if(d.ok) setEvents(d.events); })
-      .finally(()=>setLoading(false));
+  const reload = useCallback(async () => {
+    try {
+      const d = await fetch("/api/routine?agenda=1", { cache:"no-store" }).then(r => r.json());
+      if (!d.ok) throw new Error(d.error);
+      setEvents(d.events);
+      setIdeias(d.ideias ?? []);
+      setErro(null);
+    } catch { setErro("Não consegui carregar os eventos."); }
+    finally { setLoading(false); }
   }, []);
 
   useEffect(()=>{ reload(); }, [reload]);
 
   // ── Janela ─────────────────────────────────────────────────────────────────
-  function openAdd(date) {
-    const iso = date ? toISO(date) : toISO(new Date());
-    setForm({ evento:"", tipo:"", horario:"", data: iso });
-    setModal({ editMode:false });
+  function abrir(dados, info) {
+    setForm({ ...FORM_VAZIO, ...dados });
+    setFormErro(null); setConfirma(false);
+    setModal(info);
   }
+  // iso/fim opcionais: sem eles, começa em hoje
+  function openAdd(iso, fim) { abrir({ data: iso || toISO(new Date()), dataFim: fim && fim !== iso ? fim : "" }, { editMode:false }); }
+  function openAddIdeia()    { abrir({ ideia: true }, { editMode:false }); }
   function openEdit(evt) {
-    setForm({ evento: evt.activity, tipo: evt.tipo??"", horario: evt.horario??"", data: evt.date });
-    setModal({ editMode:true, sheetRow: evt.sheetRow });
+    abrir({
+      evento: evt.activity, tipo: evt.tipo ?? "", horario: evt.horario ?? "", lugar: evt.lugar ?? "", nota: evt.nota ?? "",
+      data: evt.date ?? "", dataFim: evt.dateEnd && evt.dateEnd !== evt.date ? evt.dateEnd : "", ideia: !evt.date,
+    }, { editMode:true, sheetRow: evt.sheetRow, original: evt.activity, eraIdeia: !evt.date });
+  }
+
+  async function enviar(method, body) {
+    const res = await fetch("/api/routine/events", { method, headers:{"Content-Type":"application/json"}, body: JSON.stringify(body) });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok || !j.ok) throw new Error(j.error || "Não consegui salvar. Tente de novo.");
   }
 
   async function handleSave() {
-    if (!form.evento.trim() || !form.data) return;
-    setSaving(true);
+    if (saving) return;
+    if (!form.evento.trim()) return setFormErro("Dê um nome.");
+    if (!form.ideia && !form.data) return setFormErro("Escolha a data de início.");
+    if (!form.ideia && form.dataFim && form.dataFim < form.data) return setFormErro("A data final vem antes da inicial.");
+    setSaving(true); setFormErro(null);
     try {
-      const [y,m,d] = form.data.split("-");
-      const dataStr = `${d}/${m}/${y}`;
-      const body = { data: dataStr, evento: form.evento.trim(), tipo: form.tipo, horario: form.horario };
-      if (modal.editMode) {
-        await fetch("/api/routine/events", { method:"PUT",  headers:{"Content-Type":"application/json"}, body: JSON.stringify({...body, sheetRow: modal.sheetRow}) });
-      } else {
-        await fetch("/api/routine/events", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(body) });
-      }
-      showToast(modal.editMode ? "✓ Evento atualizado" : "✓ Evento adicionado");
+      const body = {
+        evento: form.evento.trim(), tipo: form.tipo, lugar: form.lugar, nota: form.nota,
+        data:    form.ideia ? "" : isoParaBR(form.data),
+        dataFim: form.ideia ? "" : isoParaBR(form.dataFim),
+        horario: form.ideia ? "" : form.horario,
+      };
+      if (modal.editMode) await enviar("PUT", { ...body, sheetRow: modal.sheetRow, original: modal.original });
+      else                await enviar("POST", body);
+      showToast(modal.eraIdeia && !form.ideia ? "✓ Foi para o calendário" : modal.editMode ? "✓ Salvo" : form.ideia ? "✓ Ideia guardada" : "✓ Evento adicionado");
       setModal(null);
-      reload();
-    } finally { setSaving(false); }
+      await reload();
+    } catch (e) { setFormErro(e.message); }
+    finally { setSaving(false); }
   }
 
-  async function handleDelete(sheetRow, name) {
-    await fetch("/api/routine/events", { method:"DELETE", headers:{"Content-Type":"application/json"}, body: JSON.stringify({sheetRow}) });
-    showToast(`🗑 ${name} removido`);
-    reload();
+  async function handleDelete() {
+    if (saving) return;
+    if (!confirma) return setConfirma(true);
+    setSaving(true); setFormErro(null);
+    try {
+      await enviar("DELETE", { sheetRow: modal.sheetRow, original: modal.original });
+      showToast(`🗑 ${modal.original} removido`);
+      setModal(null);
+      await reload();
+    } catch (e) { setFormErro(e.message); setConfirma(false); }
+    finally { setSaving(false); }
   }
 
   // ── Dados derivados ────────────────────────────────────────────────────────
@@ -140,8 +132,12 @@ export default function EventosPage() {
 
   const eventsByDate = {};
   for (const e of events) {
-    if (!eventsByDate[e.date]) eventsByDate[e.date] = [];
-    eventsByDate[e.date].push(e);
+    // Evento de vários dias aparece em cada um deles
+    const dias = Math.min(diffDias(e.date, e.dateEnd), 365);
+    for (let i = 0; i <= dias; i++) {
+      const iso = toISO(addDays(isoToDate(e.date), i));
+      (eventsByDate[iso] ??= []).push(dias ? { ...e, parte: `${i + 1}/${dias + 1}` } : e);
+    }
   }
 
   // Agenda: 12 semanas a partir desta
@@ -155,7 +151,7 @@ export default function EventosPage() {
       days.push({ date: d, iso, holiday: holidayMap[iso] ?? null, events: eventsByDate[iso] ?? [] });
     }
     const hasContent = days.some(d => d.holiday || d.events.length > 0 || d.iso >= todayISO);
-    if (w === 0 || hasContent) weeks.push({ label: weekLabel(days[0].date, days[6].date), days, count: days.reduce((s, d) => s + d.events.length, 0) });
+    if (w === 0 || hasContent) weeks.push({ label: weekLabel(days[0].date, days[6].date), days, count: new Set(days.flatMap(d => d.events.map(e => e.sheetRow))).size });
   }
   function weekLabel(mon, sun) {
     if (mon.getMonth() === sun.getMonth()) return `${mon.getDate()}–${sun.getDate()} ${MES_ABR[mon.getMonth()]}`;
@@ -172,13 +168,30 @@ export default function EventosPage() {
 
   // Próximos eventos (a partir de hoje)
   const upcoming = events
-    .filter(e => e.date >= todayISO)
+    .filter(e => e.dateEnd >= todayISO)
     .sort((a, b) => a.date.localeCompare(b.date) || String(a.horario ?? "").localeCompare(String(b.horario ?? "")))
     .map(e => ({ ...e, d: isoToDate(e.date), diff: Math.round((isoToDate(e.date) - today) / 86400000) }));
   const semana   = upcoming.filter(e => e.diff < 7).length;
   const em30     = upcoming.filter(e => e.diff < 30).length;
   const proxEv   = upcoming[0];
   const proxFer  = futureHolidays[0];
+
+  // Números da visão Ano
+  const doAno       = events.filter(e => e.date <= `${ano}-12-31` && e.dateEnd >= `${ano}-01-01`);
+  const folgas      = folgasLongas(ano).filter(f => f.fim >= todayISO)
+    .map(f => ({ ...f, livre: !events.some(e => e.date <= f.fim && e.dateEnd >= f.ini) }));
+  const folgasLivres = folgas.filter(f => f.livre);
+  const cards = tab === "ano" ? [
+    { label: "Próximo evento", value: proxEv ? emDias(proxEv.diff) : "—", color: "#38bdf8", hint: proxEv ? proxEv.activity : "nada marcado" },
+    { label: `Marcados em ${ano}`, value: String(doAno.length), color: "#a78bfa", hint: doAno.length === 1 ? "evento no ano" : "eventos no ano" },
+    { label: "Folgas livres", value: String(folgasLivres.length), color: HOLIDAY_COLOR, hint: folgasLivres[0] ? `próxima: ${folgasLivres[0].nome}` : "nenhuma sem plano" },
+    { label: "Quero fazer", value: String(ideias.length), color: "#34d399", hint: ideias.length === 1 ? "ideia sem data" : "ideias sem data" },
+  ] : [
+    { label: "Próximo evento",  value: proxEv ? emDias(proxEv.diff) : "—", color: "#38bdf8", hint: proxEv ? proxEv.activity : "nada marcado" },
+    { label: "Nesta semana",    value: String(semana), color: "#a78bfa", hint: semana === 1 ? "evento nos próximos 7 dias" : "eventos nos próximos 7 dias" },
+    { label: "Próximos 30 dias", value: String(em30),  color: "#34d399", hint: "eventos marcados" },
+    { label: "Próximo feriado", value: proxFer ? emDias(proxFer.diff) : "—", color: HOLIDAY_COLOR, hint: proxFer ? proxFer.name : "" },
+  ];
 
   return (
     <div className={ex.page} style={{ background: "radial-gradient(50% 35% at 85% 0%, rgba(244,114,182,0.09), transparent 70%), #07080c" }}>
@@ -192,28 +205,40 @@ export default function EventosPage() {
         <div className={ex.overlay} onClick={() => setModal(null)}>
           <div className={ex.modal} onClick={e => e.stopPropagation()}>
             <div className={ex.modalTop}>
-              <h3 className={ex.modalTitle}>{modal.editMode ? "Editar evento" : "Novo evento"}</h3>
+              <h3 className={ex.modalTitle}>{modal.editMode ? (modal.eraIdeia ? "Editar ideia" : "Editar evento") : form.ideia ? "Nova ideia" : "Novo evento"}</h3>
               <button type="button" className={ex.closeBtn} onClick={() => setModal(null)} title="Fechar">✕</button>
             </div>
-            <p className={ex.modalSub}>{modal.editMode ? "Altere o que precisar e salve." : "Adicione um compromisso à agenda."}</p>
+            <p className={ex.modalSub}>{form.ideia ? "Sem data por enquanto. Quando decidir, é só marcar no calendário." : modal.eraIdeia ? "Escolha a data e salve para ir ao calendário." : modal.editMode ? "Altere o que precisar e salve." : "Adicione um compromisso ao calendário."}</p>
+            <div className={ex.segment}>
+              {[[false, "No calendário"], [true, "Quero fazer (sem data)"]].map(([k, l]) => (
+                <button key={l} type="button" aria-pressed={form.ideia === k} className={`${ex.segBtn} ${form.ideia === k ? ex.segActive : ""}`}
+                  onClick={() => { setForm(p => ({ ...p, ideia: k })); setFormErro(null); }}>{l}</button>
+              ))}
+            </div>
             <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
               <div>
                 <label className={rt.lbl}>Evento</label>
-                <input autoFocus value={form.evento} className={rt.input}
+                <input autoFocus={!modal.editMode} value={form.evento} className={rt.input}
                   onChange={e => setForm(p => ({ ...p, evento: e.target.value }))}
                   onKeyDown={e => e.key === "Enter" && handleSave()}
-                  placeholder="Ex: Consulta médica, Almoço família…" />
+                  placeholder={form.ideia ? "Ex: Restaurante que indicaram, trilha…" : "Ex: Viagem para a praia, jantar…"} />
               </div>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-                <div>
-                  <label className={rt.lbl}>Data</label>
-                  <input type="date" value={form.data} onChange={e => setForm(p => ({ ...p, data: e.target.value }))} className={rt.input} />
+              {!form.ideia && (
+                <div className={ev.datas}>
+                  <div>
+                    <label className={rt.lbl} htmlFor="ev-ini">Começa</label>
+                    <input id="ev-ini" type="date" value={form.data} onChange={e => setForm(p => ({ ...p, data: e.target.value }))} className={rt.input} />
+                  </div>
+                  <div>
+                    <label className={rt.lbl} htmlFor="ev-fim">Termina (opcional)</label>
+                    <input id="ev-fim" type="date" min={form.data || undefined} value={form.dataFim} onChange={e => setForm(p => ({ ...p, dataFim: e.target.value }))} className={rt.input} />
+                  </div>
+                  <div>
+                    <label className={rt.lbl} htmlFor="ev-hora">Horário (opcional)</label>
+                    <input id="ev-hora" type="time" value={form.horario} onChange={e => setForm(p => ({ ...p, horario: e.target.value }))} className={rt.input} />
+                  </div>
                 </div>
-                <div>
-                  <label className={rt.lbl}>Horário (opcional)</label>
-                  <input type="time" value={form.horario} onChange={e => setForm(p => ({ ...p, horario: e.target.value }))} className={rt.input} />
-                </div>
-              </div>
+              )}
               <div>
                 <label className={rt.lbl}>Tipo</label>
                 <div className={rt.pick}>
@@ -225,11 +250,25 @@ export default function EventosPage() {
                   ))}
                 </div>
               </div>
+              <div>
+                <label className={`${rt.lbl} ${ev.lblLink}`} htmlFor="ev-lugar">
+                  Lugar ou link (opcional)
+                  {form.lugar.trim() && <a href={lugarHref(form.lugar)} target="_blank" rel="noopener noreferrer">{/^https?:/i.test(form.lugar.trim()) ? "Abrir link ↗" : "Ver no mapa ↗"}</a>}
+                </label>
+                <input id="ev-lugar" value={form.lugar} className={rt.input} placeholder="Endereço, cidade ou site"
+                  onChange={e => setForm(p => ({ ...p, lugar: e.target.value }))} />
+              </div>
+              <div>
+                <label className={rt.lbl} htmlFor="ev-nota">Observação (opcional)</label>
+                <textarea id="ev-nota" rows={2} value={form.nota} className={`${rt.input} ${ev.nota}`} placeholder="Quem vai, o que reservar…"
+                  onChange={e => setForm(p => ({ ...p, nota: e.target.value }))} />
+              </div>
+              {formErro && <p className={ev.formErro} role="alert">{formErro}</p>}
             </div>
             <div className={rt.mBtns}>
-              {modal.editMode && <button type="button" onClick={() => { handleDelete(modal.sheetRow, form.evento); setModal(null); }} className={rt.del}>Excluir</button>}
+              {modal.editMode && <button type="button" onClick={handleDelete} disabled={saving} className={rt.del}>{confirma ? "Excluir mesmo?" : "Excluir"}</button>}
               <button type="button" onClick={() => setModal(null)} className={rt.cancel}>Cancelar</button>
-              <button type="button" onClick={handleSave} disabled={saving || !form.evento.trim() || !form.data} className={rt.save}>
+              <button type="button" onClick={handleSave} disabled={saving} className={rt.save}>
                 {saving ? "Salvando…" : modal.editMode ? "Salvar" : "Adicionar"}
               </button>
             </div>
@@ -244,23 +283,18 @@ export default function EventosPage() {
           <h1 className={ex.title}>Eventos</h1>
         </div>
         <div className={ex.topRight}>
-          <div className={rt.switch}>
-            {[["agenda","Agenda"],["feriados","Feriados"]].map(([k, l]) => (
+          <div className={`${rt.switch} ${ev.abas}`}>
+            {[["ano","Ano"],["agenda","Agenda"],["feriados","Feriados"]].map(([k, l]) => (
               <button key={k} className={tab === k ? rt.on : ""} onClick={() => setTab(k)}>{l}</button>
             ))}
           </div>
-          <button className={ex.primaryBtn} onClick={() => openAdd(null)}><span className={ex.plus}>+</span> Novo evento</button>
+          <button className={ex.primaryBtn} onClick={() => openAdd()}><span className={ex.plus}>+</span> <span>Novo<span className={ev.soDesk}> evento</span></span></button>
         </div>
       </header>
 
       {/* Big numbers */}
       <div className={ex.tabs}>
-        {[
-          { label: "Próximo evento",  value: proxEv ? emDias(proxEv.diff) : "—", color: "#38bdf8", hint: proxEv ? proxEv.activity : "nada marcado" },
-          { label: "Nesta semana",    value: String(semana), color: "#a78bfa", hint: semana === 1 ? "evento nos próximos 7 dias" : "eventos nos próximos 7 dias" },
-          { label: "Próximos 30 dias", value: String(em30),  color: "#34d399", hint: "eventos marcados" },
-          { label: "Próximo feriado", value: proxFer ? emDias(proxFer.diff) : "—", color: HOLIDAY_COLOR, hint: proxFer ? proxFer.name : "" },
-        ].map(s => (
+        {cards.map(s => (
           <div key={s.label} className={ex.tabBox} style={{ "--t": s.color }}>
             <span className={ex.tabLabel}><span className={ex.tabDot} />{s.label}</span>
             <span className={ex.tabValue} style={{ color: s.color }}>{s.value}</span>
@@ -270,6 +304,13 @@ export default function EventosPage() {
       </div>
 
       {loading && <div className={ex.loading}>Carregando…</div>}
+      {erro && <div className={ex.errorBox}><span>{erro}</span><button className={ex.retryBtn} onClick={reload}>Tentar de novo</button></div>}
+
+      {/* ── Ano ── */}
+      {!loading && tab === "ano" && (
+        <AnoView ano={ano} setAno={setAno} events={events} ideias={ideias} folgas={folgas} todayISO={todayISO}
+          onEdit={openEdit} onAdd={openAdd} onAddIdeia={openAddIdeia} />
+      )}
 
       {/* ── Agenda ── */}
       {!loading && tab === "agenda" && (
@@ -300,12 +341,12 @@ export default function EventosPage() {
                         {holiday && <span className={ev.holiday}>🎉 {holiday}</span>}
                         {evs.map(e => (
                           <button key={e.sheetRow} className={ev.chip} style={{ "--c": tipoColor(e.tipo) }} onClick={() => openEdit(e)} title="Editar">
-                            <i />{e.horario && <em>{fmtHora(e.horario)}</em>}<b>{e.activity}</b>
+                            <i />{e.horario && <em>{fmtHora(e.horario)}</em>}<b>{e.activity}</b>{e.parte && <em>{e.parte}</em>}
                           </button>
                         ))}
                         {empty && !isPast && <span className={ev.none}>livre</span>}
                       </div>
-                      {!isPast ? <button className={ev.add} onClick={() => openAdd(date)} title="Adicionar evento neste dia">+</button> : <span />}
+                      {!isPast ? <button className={ev.add} onClick={() => openAdd(iso)} title="Adicionar evento neste dia">+</button> : <span />}
                     </div>
                   );
                 })}
@@ -324,7 +365,7 @@ export default function EventosPage() {
                       <span className={ev.nextDate}><b>{e.d.getDate()}</b><span>{MES_ABR[e.d.getMonth()]}</span></span>
                       <span className={ev.nextName}>
                         <b>{e.activity}</b>
-                        <small>{DAY_ABR[e.d.getDay()]}{e.horario ? ` · ${fmtHora(e.horario)}` : ""}{e.tipo ? ` · ${e.tipo}` : ""}</small>
+                        <small>{e.dateEnd !== e.date ? `${periodo(e.date, e.dateEnd)}${e.date.slice(0, 7) === e.dateEnd.slice(0, 7) ? ` ${MES_ABR[e.d.getMonth()]}` : ""}` : DAY_ABR[e.d.getDay()]}{e.horario ? ` · ${fmtHora(e.horario)}` : ""}{e.tipo ? ` · ${e.tipo}` : ""}</small>
                       </span>
                       <span className={ev.nextIn}>{emDias(e.diff)}</span>
                     </button>
