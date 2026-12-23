@@ -194,7 +194,7 @@ export default function EventosPage() {
   ];
 
   return (
-    <div className={ex.page} style={{ background: "radial-gradient(50% 35% at 85% 0%, rgba(244,114,182,0.09), transparent 70%), #07080c" }}>
+    <div className={ex.page} style={{ background: "radial-gradient(50% 35% at 85% 0%, rgba(56,189,248,0.10), transparent 70%), #07080c" }}>
       <ModuleHeader title="Eventos" hideOnDesktop />
       <Navigation />
 
@@ -203,7 +203,7 @@ export default function EventosPage() {
       {/* Janela de evento */}
       {modal && (
         <div className={ex.overlay} onClick={() => setModal(null)}>
-          <div className={ex.modal} onClick={e => e.stopPropagation()}>
+          <div className={`${ex.modal} ${ev.janela}`} onClick={e => e.stopPropagation()}>
             <div className={ex.modalTop}>
               <h3 className={ex.modalTitle}>{modal.editMode ? (modal.eraIdeia ? "Editar ideia" : "Editar evento") : form.ideia ? "Nova ideia" : "Novo evento"}</h3>
               <button type="button" className={ex.closeBtn} onClick={() => setModal(null)} title="Fechar">✕</button>
