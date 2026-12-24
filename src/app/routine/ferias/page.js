@@ -35,33 +35,42 @@ const ESPECIAIS = {
 // Dias de trabalho dentro do período (em vermelho)
 const TRABALHO = new Set(["2026-12-21", "2026-12-22", "2026-12-23", "2026-12-28", "2026-12-29"]);
 
-// Viagens e bate-voltas (faixa colorida no calendário)
-const VIAGENS = [
-  { de: "2027-01-07", ate: "2027-01-10", nome: "Viagem Litoral Norte", e: "🌊", cor: "#2a9d8f" },
-  { de: "2027-01-13", ate: "2027-01-13", nome: "Bate-volta Paranapiacaba", e: "🚂", cor: "#c08a52" },
-  { de: "2027-01-15", ate: "2027-01-15", nome: "Bate-volta Atibaia", e: "⛰️", cor: "#c08a52" },
+// Viagens e bate-voltas (faixa colorida no calendário e cartão no topo).
+// As datas saem do plano salvo: some do plano, some daqui; mudou de dia, muda aqui também.
+const TIPOS_VIAGEM = [
+  { re: /camburi|caragu[aá]|maresias|toque-toque|calhetas|pa[uú]ba|ribeir[aã]o de itu|cachoeira do cacau|airbnb/i, nome: "Viagem Litoral Norte", curto: "Litoral Norte", e: "🌊", cor: "#2a9d8f" },
+  { re: /atibaia|pedra grande/i, nome: "Bate-volta Atibaia", curto: "Atibaia", e: "⛰️", cor: "#c08a52" },
 ];
-const viagemDe = iso => VIAGENS.find(v => iso >= v.de && iso <= v.ate);
+function viagensDoPlano(days) {
+  return TIPOS_VIAGEM.flatMap(({ re, ...v }) => {
+    const com = DIAS.filter(iso => (days[iso]?.items ?? []).some(i => re.test(i.t)));
+    // Dias seguidos viram uma viagem só
+    const grupos = [];
+    for (const iso of com) {
+      const g = grupos[grupos.length - 1];
+      if (g && diffDays(g.ate, iso) === 1) g.ate = iso; else grupos.push({ de: iso, ate: iso, ...v });
+    }
+    return grupos;
+  }).sort((a, b) => a.de.localeCompare(b.de));
+}
 
-// Marcos das férias (cartões no topo)
-const MARCOS = [
-  { de: "2026-12-24", ate: "2026-12-25", e: "🎄", nome: "Natal" },
-  { de: "2026-12-31", ate: "2027-01-01", e: "🎆", nome: "Réveillon" },
-  { de: "2027-01-07", ate: "2027-01-10", e: "🌊", nome: "Litoral Norte" },
-  { de: "2027-01-13", ate: "2027-01-13", e: "🚂", nome: "Paranapiacaba" },
-  { de: "2027-01-15", ate: "2027-01-15", e: "⛰️", nome: "Atibaia" },
-  { de: "2027-01-19", ate: "2027-01-19", e: "💼", nome: "Volta ao trabalho" },
+// Marcos fixos das férias (as viagens entram no meio, conforme o plano)
+const MARCOS_FIXOS = [
+  { de: "2026-12-24", ate: "2026-12-25", e: "🎄", curto: "Natal" },
+  { de: "2026-12-31", ate: "2027-01-01", e: "🎆", curto: "Réveillon" },
+  { de: "2027-01-19", ate: "2027-01-19", e: "💼", curto: "Volta ao trabalho" },
 ];
 
 // Ícone de cada atividade, pelo texto (a ordem importa: o mais específico primeiro)
 const ICONES = [
   [/nata[cç][aã]o|nadar|piscina/i, "🏊", "treino"],
   [/corrida|correr/i, "🏃", "treino"],
+  [/academia|muscula[cç][aã]o/i, "🏋️", "treino"],
   [/pedal|bike|ciclo/i, "🚴", "treino"],
   [/jiu/i, "🥋", "treino"],
   [/surf/i, "🏄", "treino"],
   [/escalada/i, "🧗", "treino"],
-  [/trilha|pico|pedra grande/i, "🥾", "treino"],
+  [/trilha|\bpico\b|pedra grande/i, "🥾", "treino"],
   [/caminhada/i, "🚶", "treino"],
   [/exame|consulta|dentista|m[eé]dic|bucomaxilo|urolog|oftalmo/i, "🩺", "tarefa"],
   [/decidir/i, "🤔", "tarefa"],
@@ -81,6 +90,11 @@ const ICONES = [
   [/mala|barraca|camping/i, "🧳", "tarefa"],
   [/almo[cç]|jantar|cozinhar|receita|comida|feij[aã]o/i, "🍽️", "passeio"],
   [/kitnet|check-in/i, "🏠", "tarefa"],
+  [/churrasco/i, "🍖", "passeio"],
+  [/cachoeira|mirante|toque-toque/i, "🏞️", "passeio"],
+  [/ibirapuera|parque/i, "🌳", "passeio"],
+  [/^valen$/i, "💛", "passeio"],
+  [/\bjogos\b|jogatina/i, "🎲", "descanso"],
   [/caf[eé]/i, "☕", "descanso"],
   [/livro/i, "📖", "descanso"],
   [/dormir|despertador/i, "😴", "descanso"],
@@ -282,6 +296,9 @@ export default function FeriasPage() {
   }
 
   const dia = iso => plano.days[iso] ?? { note: "", items: [] };
+  const viagens  = useMemo(() => viagensDoPlano(plano.days), [plano.days]);
+  const viagemDe = iso => viagens.find(v => iso >= v.de && iso <= v.ate);
+  const marcos   = [...MARCOS_FIXOS, ...viagens].sort((a, b) => a.de.localeCompare(b.de));
 
   // Atividades do dia = as do Todoist (abertas e as concluídas por aqui) sempre antes das criadas aqui
   const itensDe = iso => {
@@ -752,7 +769,7 @@ export default function FeriasPage() {
             ))}
           </div>
           <div className={fe.marcos}>
-            {MARCOS.map(m => {
+            {marcos.map(m => {
               const passou = m.ate < hoje, agora = hoje >= m.de && hoje <= m.ate;
               const falta = diffDays(hoje, m.de);
               const dentro = m.de <= FIM;
@@ -761,7 +778,7 @@ export default function FeriasPage() {
                   className={`${fe.marco} ${passou ? fe.marcoPassou : ""} ${agora ? fe.marcoAgora : ""}`}
                   onClick={() => { if (!dentro) return; setAba("dias"); setTimeout(() => irPara(m.de), 60); }}>
                   <em>{m.e}</em>
-                  <b>{m.nome}</b>
+                  <b>{m.curto}</b>
                   <span>{fmtCurto(m.de, m.ate)}</span>
                   <small>{agora ? "é agora!" : passou ? "já foi" : falta === 1 ? "amanhã" : `em ${falta} dias`}</small>
                 </button>
@@ -847,7 +864,7 @@ export default function FeriasPage() {
                   <span><b className={fe.legPers}>{PERIODOS.map(p => <i key={p} style={{ background: PER[p].color }} />)}</b>manhã · tarde · noite (vazia = livre)</span>
                   <span><i className={fe.legTrab} />Trabalho</span>
                   <span><i className={fe.legFer} />Feriado</span>
-                  {VIAGENS.map(v => (
+                  {viagens.map(v => (
                     <span key={v.de}><i style={{ background: v.cor }} />{v.nome} · {fmtCurto(v.de, v.ate)}</span>
                   ))}
                 </div>
