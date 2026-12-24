@@ -108,7 +108,7 @@ const CATS = [
   { k: "descanso", e: "🛋️", label: "Descanso" },
   { k: "tarefa",   e: "✅", label: "Tarefas" },
 ];
-const SEM_CAL = ["Seg","Ter","Qua","Qui","Sex","Sáb","Dom"];
+const SEM_CAL = DAY_ABR; // semana de domingo a sábado
 function fmtCurto(a, b) {
   const x = isoToDate(a), y = isoToDate(b);
   return a === b ? `${x.getDate()} ${MES_ABR[x.getMonth()]}` : `${x.getDate()} a ${y.getDate()} ${MES_ABR[y.getMonth()]}`;
@@ -140,12 +140,12 @@ const DIAS = (() => {
   return out;
 })();
 
-// Agrupa os dias em semanas (segunda a domingo)
+// Agrupa os dias em semanas (domingo a sábado)
 function semanas() {
   const grupos = [];
   for (const iso of DIAS) {
     const d = isoToDate(iso);
-    const chave = toISO(addDays(d, -((d.getDay() + 6) % 7)));
+    const chave = toISO(addDays(d, -d.getDay()));
     let g = grupos.find(x => x.chave === chave);
     if (!g) { g = { chave, dias: [] }; grupos.push(g); }
     g.dias.push(iso);
@@ -159,12 +159,12 @@ function semanas() {
   });
 }
 
-// Semanas completas (segunda a domingo) para a grade do calendário
+// Semanas completas (domingo a sábado) para a grade do calendário
 function gradeCalendario() {
   const ini = isoToDate(INICIO), fim = isoToDate(FIM);
-  let d = addDays(ini, -((ini.getDay() + 6) % 7));
+  let d = addDays(ini, -ini.getDay());
   const out = [];
-  while (d <= fim || (d.getDay() + 6) % 7 !== 0) { out.push(toISO(d)); d = addDays(d, 1); }
+  while (d <= fim || d.getDay() !== 0) { out.push(toISO(d)); d = addDays(d, 1); }
   return out;
 }
 
@@ -177,24 +177,6 @@ const msDoDia = (iso, hora) => {
   const [hh, mm] = hora.split(":").map(Number);
   return Date.UTC(y, m - 1, d, hh + 3, mm, 0);
 };
-
-// Anel de andamento (próprio, para fundo claro)
-function Anel({ pct }) {
-  const size = 92, stroke = 8, r = (size - stroke) / 2, circ = 2 * Math.PI * r;
-  const [shown, setShown] = useState(0);
-  useEffect(() => { const id = requestAnimationFrame(() => setShown(pct)); return () => cancelAnimationFrame(id); }, [pct]);
-  return (
-    <div className={fe.anel}>
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
-        <circle cx={size/2} cy={size/2} r={r} fill="none" stroke="rgba(29,54,64,0.08)" strokeWidth={stroke} />
-        <circle cx={size/2} cy={size/2} r={r} fill="none" stroke="#2a9d8f" strokeWidth={stroke} strokeLinecap="round"
-          strokeDasharray={circ} strokeDashoffset={circ * (1 - shown / 100)} transform={`rotate(-90 ${size/2} ${size/2})`}
-          style={{ transition: "stroke-dashoffset 1s cubic-bezier(0.16,1,0.3,1)" }} />
-      </svg>
-      <span className={serif.className}>{pct}%</span>
-    </div>
-  );
-}
 
 // Folha de coqueiro desenhada em SVG: um talo curvo com folíolos dos dois lados
 function Folha({ className }) {
@@ -399,8 +381,6 @@ export default function FeriasPage() {
   // ── Números ────────────────────────────────────────────────────────────────
   const grupos = useMemo(semanas, []);
   const todos  = DIAS.flatMap(itensDe);
-  const feitos = todos.filter(i => i.done).length;
-  const pct    = todos.length ? Math.round((feitos / todos.length) * 100) : 0;
   const porCat = Object.fromEntries(CATS.map(c => [c.k, { tot: 0, ok: 0 }]));
   for (const i of todos) { const c = porCat[iconeDe(i.t, i.p).c]; c.tot++; if (i.done) c.ok++; }
   const temPlano = iso => itensDe(iso).length > 0;
@@ -762,7 +742,7 @@ export default function FeriasPage() {
             ))}
           </div>
 
-          <p className={fe.vividos}><b>{feitos}</b> de {todos.length} momentos vividos <span>·</span> {planejados} de {DIAS.length} dias com plano</p>
+          <p className={fe.comPlano}><b>{planejados}</b> de {DIAS.length} dias com plano</p>
 
           {/* Linha do período: um ponto por dia */}
           <div className={fe.trilha}>
@@ -848,7 +828,7 @@ export default function FeriasPage() {
                     const its = itensDe(iso);
                     const pers = PERIODOS.filter(p => its.some(i => i.p === p));
                     const tudoFeito = its.length > 0 && its.every(i => i.done);
-                    const dow = (d.getDay() + 6) % 7;
+                    const dow = d.getDay();
                     return (
                       <button key={iso} type="button" onClick={() => setSel(iso)} data-drop-iso={iso}
                         className={`${arr?.alvo === iso ? fe.alvo : ""} ${fe.calCell} ${iso === diaSel ? fe.calSel : ""} ${iso === hoje ? fe.calHoje : ""} ${iso < hoje ? fe.calPast : ""} ${ESPECIAIS[iso] ? fe.calEsp : ""} ${TRABALHO.has(iso) ? fe.calTrab : ""}`}
@@ -942,18 +922,6 @@ export default function FeriasPage() {
             </div>
             )}
             </div>
-
-            {/* Lateral */}
-            <aside className={fe.side}>
-              <div className={`${fe.card} ${fe.andamento}`}>
-                <Anel pct={pct} />
-                <div>
-                  <b className={serif.className}>{feitos}<small>/{todos.length}</small></b>
-                  <span>momentos vividos</span>
-                </div>
-              </div>
-
-            </aside>
           </div>
         )}
       </main>
