@@ -18,6 +18,12 @@ function fmtPrazo(prazo) {
   return `até ${MES_ABBR_PT[m - 1]}/${String(y).slice(2)}`;
 }
 
+// Prazo "M/AAAA" em número de meses, para ordenar por vencimento (sem prazo vai para o fim)
+function ordemPrazo(prazo) {
+  const [m, y] = String(prazo ?? "").split("/").map(Number);
+  return m && y ? y * 12 + m : Number.MAX_SAFE_INTEGER;
+}
+
 // Data prevista "DD/MM/AAAA" → "14/jan" e se já passou
 function fmtPrevisto(previsto) {
   const [d, m, y] = String(previsto ?? "").split("/").map(Number);
@@ -141,10 +147,11 @@ export default function IncomePage() {
   }, [toggling, refetch]);
 
   const ganhos = data?.ganhos ?? {};
+  const emprestimos = [...(ganhos.items?.emprestimos ?? [])].sort((a, b) => ordemPrazo(a.prazo) - ordemPrazo(b.prazo));
   const allGroups = [
     { label: "CLT",         items: ganhos.items?.clt         ?? [], total: ganhos.clt         ?? 0 },
     { label: "PDV",         items: ganhos.items?.pdv         ?? [], total: ganhos.pdv         ?? 0 },
-    { label: "Empréstimos", items: ganhos.items?.emprestimos ?? [], total: ganhos.emprestimos ?? 0 },
+    { label: "Empréstimos", items: emprestimos, total: ganhos.emprestimos ?? 0 },
   ];
   const incomeGroups = allGroups.filter(g => g.items.length > 0);
   const grandTotal   = incomeGroups.reduce((s, g) => s + g.total, 0);
