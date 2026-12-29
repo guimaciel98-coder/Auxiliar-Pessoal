@@ -18,6 +18,17 @@ function fmtPrazo(prazo) {
   return `até ${MES_ABBR_PT[m - 1]}/${String(y).slice(2)}`;
 }
 
+// Data prevista "DD/MM/AAAA" → "14/jan" e se já passou
+function fmtPrevisto(previsto) {
+  const [d, m, y] = String(previsto ?? "").split("/").map(Number);
+  if (!d || !m || !y) return null;
+  const hoje = new Date();
+  return {
+    texto:  `${String(d).padStart(2, "0")}/${MES_ABBR_PT[m - 1]}`,
+    passou: new Date(y, m - 1, d) < new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate()),
+  };
+}
+
 // Cores de cada fonte de renda
 const FONTE = {
   "CLT":         { key: "CLT",         color: "#38bdf8", hint: "salário" },
@@ -81,7 +92,8 @@ export default function IncomePage() {
 
   function openEdit(item, grupoLabel) {
     setEditingItem(item.item);
-    setForm({ grupo: FONTE[grupoLabel]?.key ?? "PDV", item: item.item, valor: String(item.valor), confirmado: item.confirmado, prazo: item.prazo ?? "" });
+    setForm({ grupo: FONTE[grupoLabel]?.key ?? "PDV", item: item.item, valor: String(item.valor), confirmado: item.confirmado,
+      prazo: grupoLabel === "PDV" ? String(item.prazo ?? "").replace(/\D/g, "") : item.prazo ?? "" });
     setModal(true);
   }
 
@@ -91,7 +103,8 @@ export default function IncomePage() {
     setSaving(true);
     try {
       const isEdit = editingItem !== null;
-      const prazo  = form.grupo === "EMPRESTIMOS" ? form.prazo.trim() : "";
+      const prazo  = form.grupo === "EMPRESTIMOS" ? form.prazo.trim()
+        : form.grupo === "PDV" && form.prazo ? `dia ${Number(form.prazo)}` : "";
       const res = await fetch("/api/finance/ganho/add", {
         method: isEdit ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
@@ -173,7 +186,7 @@ export default function IncomePage() {
                   {Object.entries(FONTE).map(([label, f]) => {
                     const on = form.grupo === f.key;
                     return (
-                      <button key={f.key} type="button" onClick={() => setForm(x => ({ ...x, grupo: f.key }))} style={{
+                      <button key={f.key} type="button" onClick={() => setForm(x => x.grupo === f.key ? x : { ...x, grupo: f.key, prazo: "" })} style={{
                         display: "inline-flex", alignItems: "center", gap: 7, height: 34, padding: "0 13px", borderRadius: 99,
                         fontSize: 13, fontWeight: 600, fontFamily: "inherit", cursor: "pointer", transition: "all .15s",
                         color: on ? "#fff" : "rgba(255,255,255,0.65)",
@@ -200,6 +213,13 @@ export default function IncomePage() {
                   <label style={lbl}>Prazo final (M/AAAA)</label>
                   <input value={form.prazo} onChange={e => setForm(f => ({ ...f, prazo: e.target.value }))} placeholder="Ex: 4/2027" required style={inputStyle} />
                   <p style={{ fontSize: 12, color: "rgba(255,255,255,0.4)", marginTop: 6 }}>Mês em que esse recebimento termina e sai da projeção.</p>
+                </div>
+              )}
+              {form.grupo === "PDV" && (
+                <div>
+                  <label style={lbl}>Dia previsto para receber</label>
+                  <input type="number" inputMode="numeric" step="1" min="1" max="31" value={form.prazo} onChange={e => setForm(f => ({ ...f, prazo: e.target.value }))} placeholder="Ex: 14" style={inputStyle} />
+                  <p style={{ fontSize: 12, color: "rgba(255,255,255,0.4)", marginTop: 6 }}>Repete todo mês. Deixe vazio se não tiver dia certo.</p>
                 </div>
               )}
               {/* Já recebido — interruptor */}
@@ -294,6 +314,7 @@ export default function IncomePage() {
                       {group.items.map(item => {
                         const busy   = toggling.has(item.item);
                         const prazo  = fmtPrazo(item.prazo);
+                        const prev   = item.confirmado ? null : fmtPrevisto(item.previsto);
                         const isConf = deleteConfirm === item.item;
                         return (
                           <div key={item.item} className={`${ex.uRow} ${item.confirmado ? ex.rowDone : ""}`} style={{ "--c": gc }}>
@@ -304,8 +325,8 @@ export default function IncomePage() {
                             </span>
                             <div className={`${ex.uName} ${ex.uWide}`}>
                               <span className={`${ex.rowName} ${item.confirmado ? ex.struck : ""}`}>{item.item}</span>
-                              <span className={ex.uSub} style={{ color: item.confirmado ? "#34d399" : "#fbbf24" }}>
-                                {item.confirmado ? "recebido" : "a receber"}{prazo ? <em style={{ color: "rgba(255,255,255,0.45)" }}> · {prazo}</em> : null}
+                              <span className={ex.uSub} style={{ color: item.confirmado ? "#34d399" : prev?.passou ? "#fb7185" : "#fbbf24" }}>
+                                {item.confirmado ? "recebido" : prev?.passou ? `atrasado · era ${prev.texto}` : prev ? `a receber · ${prev.texto}` : "a receber"}{prazo ? <em style={{ color: "rgba(255,255,255,0.45)" }}> · {prazo}</em> : null}
                               </span>
                             </div>
                             <span className={ex.uAux} />

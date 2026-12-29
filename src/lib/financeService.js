@@ -6,6 +6,7 @@
  *  App_Gastos_Fixos     A:Grupo | B:Item | C:Previsao | D:Real | E:Controle
  *  App_Gastos_Variaveis A:Grupo | B:Item | C:Previsao | D:Real | E:Controle
  *  App_Ganhos           A:Grupo | B:Item | C:Valor | D:Confirmado | E:Prazo
+ *                       (Prazo: mês final "M/AAAA" nos empréstimos; dia que cai "dia 14" no PDV)
  *  App_Poupanca         A:Mes   | B:Valor| C:Atingido
  *  App_Parcelas         A:Nome  | B:Desc | C:ValorTotal | D:ValorMensal |
  *                       E:TotalParc | F:ParcelasPagas | G:DataInicio | H:Ativo | I:Auto
@@ -14,6 +15,7 @@
  */
 
 import { getSheetsClient, getSpreadsheetId } from "./googleSheets";
+import { mesDosGastos } from "./casaNova";
 
 // ─── Constante de meta final de poupança ──────────────────────────────────────
 const META_POUPANCA_FINAL = parseInt(process.env.META_POUPANCA ?? "50000");
@@ -31,6 +33,17 @@ function parseNum(raw) {
 function parseDateBR(s) {
   const [d, m, y] = String(s ?? "").trim().split("/").map(Number);
   return d && m && y ? new Date(y, m - 1, d).getTime() : 0;
+}
+
+// Ganhos PDV guardam na coluna Prazo só o dia ("dia 14"), que se repete todo mês.
+// Devolve a data prevista (DD/MM/AAAA) no mês "MM/AAAA"; dia 31 vira o último do mês.
+function dataPrevista(prazo, mesAno) {
+  const m   = String(prazo ?? "").trim().match(/^(?:dia\s*)?(\d{1,2})$/i);
+  const dia = m ? Number(m[1]) : 0;
+  if (dia < 1 || dia > 31) return null;
+  const [mes, ano] = mesAno.split("/").map(Number);
+  const ultimo = new Date(ano, mes, 0).getDate();
+  return `${String(Math.min(dia, ultimo)).padStart(2, "0")}/${mesAno}`;
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -57,6 +70,7 @@ export async function fetchFinancialData() {
   let melhorDiaCompra  = null;
   let cicloInicio      = null; // string "DD/MM/YYYY"
   let cicloInicioMs    = 0;
+  let mesReferencia    = null; // "M/AAAA"
 
   for (const row of configRes.data.values ?? []) {
     const key = String(row[0] ?? "").trim().toLowerCase();
@@ -67,6 +81,7 @@ export async function fetchFinancialData() {
     if (key === "melhor_dia_compra") {
       melhorDiaCompra = parseInt(row[1] ?? "") || null;
     }
+    if (key === "mes_referencia") mesReferencia = row[1];
   }
 
   // Calcula o label do ciclo atual (ex: "agosto/26")
@@ -147,6 +162,8 @@ export async function fetchFinancialData() {
 
   // ── Ganhos ──────────────────────────────────────────────────────────────────
   const clt = [], pdv = [], emprestimos = [];
+  const agoraBR  = new Date(Date.now() - 3 * 3600 * 1000); // BRT = UTC-3
+  const mesAtivo = mesDosGastos(mesReferencia, { mes: agoraBR.getUTCMonth() + 1, ano: agoraBR.getUTCFullYear() });
   for (const row of ganhosRes.data.values ?? []) {
     const grupo     = String(row[0] ?? "").trim().toUpperCase();
     const item      = String(row[1] ?? "").trim();
@@ -156,7 +173,7 @@ export async function fetchFinancialData() {
     if (!item || !valor) continue;
     if (grupo === "CLT")              clt.push({ item, valor, confirmado });
     else if (grupo === "EMPRESTIMOS") emprestimos.push({ item, valor, confirmado, prazo });
-    else                               pdv.push({ item, valor, confirmado });
+    else                               pdv.push({ item, valor, confirmado, prazo, previsto: dataPrevista(prazo, mesAtivo) });
   }
   // Totais brutos (sem filtro de confirmação)
   const totalCLT     = clt.reduce((s, i) => s + i.valor, 0);
