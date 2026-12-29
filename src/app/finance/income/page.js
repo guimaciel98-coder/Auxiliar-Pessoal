@@ -24,6 +24,12 @@ function ordemPrazo(prazo) {
   return m && y ? y * 12 + m : Number.MAX_SAFE_INTEGER;
 }
 
+// Data prevista "DD/MM/AAAA" em número, para ordenar (sem data vai para o fim)
+function ordemPrevisto(previsto) {
+  const [d, m, y] = String(previsto ?? "").split("/").map(Number);
+  return d && m && y ? y * 10000 + m * 100 + d : Number.MAX_SAFE_INTEGER;
+}
+
 // Data prevista "DD/MM/AAAA" → "14/jan" e se já passou
 function fmtPrevisto(previsto) {
   const [d, m, y] = String(previsto ?? "").split("/").map(Number);
@@ -147,10 +153,11 @@ export default function IncomePage() {
   }, [toggling, refetch]);
 
   const ganhos = data?.ganhos ?? {};
+  const pdv = [...(ganhos.items?.pdv ?? [])].sort((a, b) => ordemPrevisto(a.previsto) - ordemPrevisto(b.previsto));
   const emprestimos = [...(ganhos.items?.emprestimos ?? [])].sort((a, b) => ordemPrazo(a.prazo) - ordemPrazo(b.prazo));
   const allGroups = [
     { label: "CLT",         items: ganhos.items?.clt         ?? [], total: ganhos.clt         ?? 0 },
-    { label: "PDV",         items: ganhos.items?.pdv         ?? [], total: ganhos.pdv         ?? 0 },
+    { label: "PDV",         items: pdv, total: ganhos.pdv         ?? 0 },
     { label: "Empréstimos", items: emprestimos, total: ganhos.emprestimos ?? 0 },
   ];
   const incomeGroups = allGroups.filter(g => g.items.length > 0);
