@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
 
+// Imagens do logo: o celular busca sem a sessão, então não podem cair no login
+const PUBLICOS = new Set(["/manifest.json", "/icon-192.png", "/icon-512.png", "/apple-touch-icon.png"]);
+
 // Middleware 100% síncrono — sem async, sem crypto, só comparação de string.
 // SESSION_TOKEN é pré-computado como env var para evitar qualquer latência.
 export function middleware(req) {
@@ -10,7 +13,9 @@ export function middleware(req) {
     pathname.startsWith("/login") ||
     pathname.startsWith("/api/auth/") ||
     pathname.startsWith("/_next") ||
-    pathname.startsWith("/favicon")
+    pathname.startsWith("/favicon") ||
+    pathname.startsWith("/splash/") ||
+    PUBLICOS.has(pathname)
   ) {
     return NextResponse.next();
   }
